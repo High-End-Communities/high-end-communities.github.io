@@ -274,6 +274,11 @@ function parseDump(raw, forced){
 function applyDump(raw){
   const kept = CAT_PICKED;      // the person already chose the category → fill that one, don't switch
   const {type:tp, vals} = parseDump(raw, kept ? type : null);
+  return applyVals(tp, vals, kept);
+}
+// Fills the post form with field values (from the quick fill or the AI helper); returns how many fields it filled.
+function applyVals(tp, vals, kept){
+  if (kept) tp = type;
   if (!kept){
     const mainBtn = document.querySelector(`#mains button[data-m="${GROUP[tp]}"]`); if (mainBtn) mainBtn.click();
     if (SUBTYPES[GROUP[tp]]){ const b=document.querySelector(`#types button[data-t="${tp}"]`); if (b) b.click(); }

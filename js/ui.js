@@ -616,7 +616,7 @@ const HOWTO_VIDEOS = [
 function menuTxt(){
   const l = window.HE_LANG;
   if (l==="ar") return {
-    menu:"القائمة", about:"عن High End", howto:"طريقة الاستخدام", post:"اعرض منتجك", wanted:"اطلب حاجة مش لاقيها", admin:"كلّم الأدمن", contact:"تواصل معنا", close:"إغلاق", back:"رجوع",
+    menu:"القائمة", about:"عن High End", howto:"طريقة الاستخدام", post:"اعرض منتجك", wanted:"اطلب حاجة مش لاقيها", admin:"كلّم الأدمن", contact:"تواصل معنا", ask:"اسأل المساعد", close:"إغلاق", back:"رجوع",
     aboutTitle:"عن High End Communities",
     aboutLead:"سوق للقطع اللي قيمتها عالية: موتوسيكلات وساعات وعربيات ومراكب وخيل وعربيات الصحرا. البيع من المالك للمشتري مباشرة.",
     points:[
@@ -633,7 +633,7 @@ function menuTxt(){
     howtoLead:"فيديو قصير لكل قسم: إزاي تتفرج وتشتري وتعرض في دقيقة.", soon:"الفيديوهات هتنزل قريب."
   };
   if (l==="fr") return {
-    menu:"Menu", about:"À propos", howto:"Mode d'emploi", post:"Publier une annonce", wanted:"Demander un article", admin:"Contacter l'admin", contact:"Nous contacter", close:"Fermer", back:"Retour",
+    menu:"Menu", about:"À propos", howto:"Mode d'emploi", post:"Publier une annonce", wanted:"Demander un article", admin:"Contacter l'admin", contact:"Nous contacter", ask:"Demander à l'assistant", close:"Fermer", back:"Retour",
     aboutTitle:"À propos de High End Communities",
     aboutLead:"Un marché pour les objets de grande valeur : motos, montres, voitures, bateaux, chevaux et véhicules du désert. Directement du propriétaire à l'acheteur.",
     points:[
@@ -650,7 +650,7 @@ function menuTxt(){
     howtoLead:"Une courte vidéo par rubrique : regarder, acheter et publier en une minute.", soon:"Les vidéos arrivent bientôt."
   };
   return {
-    menu:"Menu", about:"About High End", howto:"How to use", post:"List an item", wanted:"Ask for an item", admin:"Contact the admin", contact:"Contact us", close:"Close", back:"Back",
+    menu:"Menu", about:"About High End", howto:"How to use", post:"List an item", wanted:"Ask for an item", admin:"Contact the admin", contact:"Contact us", ask:"Ask the assistant", close:"Close", back:"Back",
     aboutTitle:"About High End Communities",
     aboutLead:"A market for high-value pieces: motorcycles, watches, cars, boats, horses and desert rides. Sold owner to owner.",
     points:[
@@ -672,7 +672,8 @@ const MENU_ICON = {
   play:"<circle cx='12' cy='12' r='9' fill='none'/><path d='M10 8.5l6 3.5-6 3.5z' stroke-linejoin='round'/>",
   plus:"<path d='M12 5v14M5 12h14' fill='none' stroke-linecap='round'/>",
   mail:"<rect x='3.5' y='6' width='17' height='12' rx='1.5' fill='none'/><path d='M4 7l8 6 8-6' fill='none' stroke-linejoin='round'/>",
-  wa:"<path d='M5 19l1.2-3.6A7.5 7.5 0 1 1 9 18.6z' fill='none' stroke-linejoin='round'/>"
+  wa:"<path d='M5 19l1.2-3.6A7.5 7.5 0 1 1 9 18.6z' fill='none' stroke-linejoin='round'/>",
+  spark:"<path d='M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z' fill='none' stroke-linejoin='round'/>"
 };
 // Contact us: the site's email (forwarded to the owner) and WhatsApp to the admin. The address is put together on click so bots scraping the page don't find it.
 const CONTACT_EMAIL = ["info","highendcommunities.com"];   // [name, domain], e.g. ["info","highendcommunities.com"]; empty = email hidden until set
@@ -736,6 +737,7 @@ function openHeMenu(view){
     item(t.about, ()=>openHeMenu("about"), null, "info");
     item(t.howto, ()=>openHeMenu("howto"), null, "play");
     item(t.post, null, "/post.html", "plus");
+    if (typeof ASSIST_ON!=="undefined" && ASSIST_ON) item(t.ask, ()=>{ closeHeMenu(); openAssistant(); }, null, "spark");
     item(t.contact, ()=>{ closeHeMenu(); contactSheet(); }, null, "mail");
     body.appendChild(nav);
   }
