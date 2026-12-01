@@ -499,7 +499,10 @@ function permEditor(a, tr){
 }
 $("#admAdd").onclick=async()=>{ const e=$("#admEmail").value.trim(); const {error}=await sb.rpc("admin_add",{p_email:e});
   if (error){ showMsg(niceError(error),"err",$("#admMsg")); return; }
-  showMsg("Added. Now invite "+e+" in Supabase → Authentication → Users.","ok",$("#admMsg")); $("#admEmail").value=""; loadAdmins(); };
+  const r = await sb.auth.resetPasswordForEmail(e.toLowerCase(), {redirectTo: location.origin + location.pathname});
+  showMsg(r.error ? "Added, but the email could not be sent now ("+r.error.message+"). Press Add admin again later to resend it."
+                  : "Added. "+e+" got an email with a link to set their password, then they log in here.", r.error ? "err" : "ok", $("#admMsg"));
+  $("#admEmail").value=""; loadAdmins(); };
 /* ---------- moving the site ---------- */
 function moveUi(){ const on=!!$("#moveUrl").value.trim(); $("#moveCard").style.background = on ? "#fff3cd" : ""; }
 async function saveMove(url){
