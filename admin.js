@@ -1324,7 +1324,7 @@ $("#form").addEventListener("submit", async e=>{
     const p=document.createElement("p"); p.textContent = editing?"✅ Saved.":"✅ Published — it's live.";
     const sh=document.createElement("a"); sh.className="btn wa"; sh.target="_blank"; sh.rel="noopener"; sh.textContent="Share to WhatsApp group"; sh.href=waHref(shareText(L,id));
     const r=document.createElement("div"); r.className="dlrow";
-    r.append(btn("🖼️ Flyer image","btn ghost small",()=>exportImage(L,id)), btn("📄 Flyer PDF","btn ghost small",()=>exportPdf(L,id)));
+    r.append(btn("Share poster to group","btn ghost small",()=>exportGroupPoster(L,id)), btn("🖼️ Flyer image","btn ghost small",()=>exportImage(L,id)), btn("📄 Flyer PDF","btn ghost small",()=>exportPdf(L,id)));
     d.append(p, sh, r); d.classList.add("show");
     endEdit(); $("#dumpIn").value="";
     loadAll();
