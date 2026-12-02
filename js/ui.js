@@ -55,10 +55,11 @@ function buildCard(item, mode){
     if (mode!=="pending"){
       const sh=document.createElement("a"); sh.href=waHref(shareText(L,id)); sh.target="_blank"; sh.rel="noopener"; sh.textContent="↗ Share";
       const bI=document.createElement("button"); bI.type="button"; bI.textContent="Image"; bI.onclick=()=>exportImage(L,id);
+      const bG=(ADMIN_PAGE||POST_PAGE) ? document.createElement("button") : null; if (bG){ bG.type="button"; bG.textContent="Share poster to group"; bG.onclick=()=>exportGroupPoster(L,id); }
       const bP=document.createElement("button"); bP.type="button"; bP.textContent="PDF"; bP.onclick=()=>exportPdf(L,id);
       const bH=document.createElement("button"); bH.type="button"; bH.textContent="HD image"; bH.onclick=()=>exportHD(L,id,false);
       const bHP=document.createElement("button"); bHP.type="button"; bHP.textContent="HD PDF"; bHP.onclick=()=>exportHD(L,id,true);
-      c.append(sh,bI,bP,bH,bHP);
+      c.append(sh,bI,bP,bH,bHP); if (bG) c.insertBefore(bG, bI);
     }
   }
   if (mode==="public"){
@@ -804,3 +805,70 @@ function sellerTermsUi(){
   if (more) more.hidden = seen; if (ok) ok.hidden = !seen;
 }
 if (document.readyState==="loading") document.addEventListener("DOMContentLoaded", sellerTermsUi); else sellerTermsUi();
+
+/* ---------- Group poster: 4:5, shows whole in a WhatsApp chat, product first ---------- */
+const GW = 150, GH = 187.5;   // mm → 1080 × 1350 px
+async function coverPhoto(im, w, h, k){
+  const c = document.createElement("canvas"); c.width = Math.round(w*k); c.height = Math.round(h*k);
+  const ctx = c.getContext("2d"); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  const s = Math.max(c.width/im.naturalWidth, c.height/im.naturalHeight), iw = im.naturalWidth*s, ih = im.naturalHeight*s;
+  ctx.drawImage(im, (c.width-iw)/2, (c.height-ih)*0.42, iw, ih);   // a touch above centre: products sit high in phone photos
+  return loadSrc(c.toDataURL("image/jpeg", 0.9));
+}
+// the poster goes to a WhatsApp group, so it carries the seller's number (made only from the admin and seller pages; a seller who unticked "show my number" keeps it hidden)
+function groupContact(L){ const p = phoneOf(L);
+  return (p && (ADMIN_PAGE || POST_PAGE) && !(L.f && L.f.show_phone === false)) ? "Call / WhatsApp   "+p : contactBarText(L); }
+async function drawGroupPoster(P, L, id, k){
+  const logo = await loadSrc(logoFor(L.type));
+  const ph = await loadPhotoImgs(L.photos, 1), n = (L.photos||[]).filter(isPhoto).length;
+  const M = 8, W = GW-2*M, HERO = 128;
+  P.rect(0,0,GW,GH,PAPER);
+  if (ph.length) P.img(await coverPhoto(ph[0], GW, HERO, k), 0, 0, GW, HERO); else P.rect(0,0,GW,HERO,"#e9e4d8");
+  // small crest, top left
+  const r = Math.min(22/logo.naturalWidth, 22/logo.naturalHeight), lw = logo.naturalWidth*r, lh = logo.naturalHeight*r;
+  P.rect(M-1.5, M-1.5, lw+3, lh+3, PAPER, 2.5); P.img(logo, M, M, lw, lh);
+  // condition, top right
+  if (L.f.condition){ const t = String(L.f.condition).toUpperCase(), o = {size:9,bold:1,color:"#ffffff"}, tw = P.width(t,o)+8;
+    P.rect(GW-M-tw, M, tw, 8, "rgba(30,30,30,0.82)", 4); P.text(t, GW-M-tw/2, M+5.6, {...o,align:"center"}); }
+  // photo count, bottom right of the photo
+  if (n > 1){ const t = n+" photos", o = {size:8.5,bold:1,color:"#ffffff"}, tw = P.width(t,o)+8;
+    P.rect(GW-M-tw, HERO-M-8, tw, 8, "rgba(30,30,30,0.72)", 4); P.text(t, GW-M-tw/2, HERO-M-2.4, {...o,align:"center"}); }
+  // what it is and what it costs
+  const QR = 24, tx = W-QR-6; let y = HERO+9;
+  P.text((LABELS[L.type] + (L.f.category?" - "+L.f.category:"")).toUpperCase(), M, y, {size:7.5,bold:1,color:"#77736b"}); y += 8;
+  const tl = wrapText(P, titleOf(L), {size:15,bold:1,serif:1}, tx, 2);
+  tl.forEach((l,i)=>P.text(l, M, y+i*6.4, {size:15,bold:1,serif:1})); y += (tl.length-1)*6.4 + 11;
+  P.text(priceStr(L.f), M, y, {size:24,bold:1,serif:1});
+  if (drawQR(P, hdLink(id), GW-M-QR, HERO+6, QR)) P.text("All photos & details", GW-M-QR/2, HERO+6+QR+3.5, {size:5.5,color:"#77736b",align:"center"});
+  // contact, anchored to the bottom
+  const by = GH-21;
+  P.rect(M, by, W, 11, "#2b2b2b", 2);
+  P.text(groupContact(L), GW/2, by+7.3, {size:12,bold:1,color:"#ffffff",align:"center"});
+  P.text(baseUrl().replace(/^https?:\/\//,""), GW/2, by+15.5, {size:7,bold:1,color:"#2b2b2b",align:"center"});
+  checker(P, 0, GH-2, GW, 1);
+}
+async function exportGroupPoster(L, id){
+  await ensureFonts(); if (!L.photos || !L.photos.length) L.photos = await loadPhotos({id,L});
+  const k = 1080/GW, c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
+  FLYER_IMAGE = true; try{ await drawGroupPoster(canvasPainter(c.getContext("2d"),k), L, id, k); } finally{ FLYER_IMAGE = false; }
+  const blob = await new Promise(r=>c.toBlob(r,"image/jpeg",0.9));
+  const file = new File([blob], fileBase(L)+"-group.jpg", {type:"image/jpeg"});
+  const data = { files:[file], text: shareText(L,id).trim() };
+  // Phones: open the share sheet with the poster and its caption, then pick the WhatsApp group.
+  // (WhatsApp lets no website post into a group by itself; this is the shortest way in.)
+  if (navigator.canShare && navigator.canShare({files:[file]})){
+    try { await navigator.share(data); return; }
+    catch(e){
+      if (e && e.name === "AbortError") return;   // they closed the share sheet
+      if (e && e.name === "NotAllowedError"){ shareAgainSheet(data); return; }   // the tap timed out while the poster was drawn
+    }
+  }
+  await saveFile(file.name, blob, c.toDataURL("image/jpeg",0.9));   // computers: download it
+}
+function shareAgainSheet(data){
+  document.getElementById("shareAgain")?.remove();
+  const b = document.createElement("button"); b.type = "button"; b.id = "shareAgain"; b.className = "btn wa share-again";
+  b.textContent = (window.HE_LANG==="ar") ? "الصورة جاهزة: شاركها على الواتساب" : (window.HE_LANG==="fr" ? "L'affiche est prête : partager sur WhatsApp" : "Poster ready: share to WhatsApp");
+  b.onclick = async () => { b.remove(); try { await navigator.share(data); } catch(e){} };
+  document.body.appendChild(b); setTimeout(()=>b.remove(), 30000);
+}
