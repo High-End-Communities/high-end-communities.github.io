@@ -51,7 +51,7 @@ $("#logout").onclick = async ()=>{ await sb.auth.signOut(); location.reload(); }
 
 /* ---------- what this admin may manage (set by the root admin) ---------- */
 let ME = {root:false, full:true, perms:[]};
-const TAB_PERM = {pending:"listings", live:"listings", sold:"listings", add:"listings", codes:"codes", sponsors:"sponsors", limits:"settings", settings:"settings", admins:"settings",
+const TAB_PERM = {pending:"listings", live:"listings", sold:"listings", add:"listings", sellers:"listings", codes:"codes", sponsors:"sponsors", limits:"settings", settings:"settings", admins:"settings",
   inspect:"inspect", ratings:"ratings", wanted:"wanted", announce:"announce", share:"share", money:"money", stats:"stats"};
 const PERM_SECTIONS = [["moto","🏍️ Motorcycles"],["watch","⌚ Watches"],["car","🚗 Cars"],["boat","🛥️ Marine"],["desert","🏜️ Dune Riders"],["equine","🐎 Equine"],["art","🎨 Art"],["estate","🏠 Real estate"],["bag","👜 The Boutique (ladies)"]];
 const PERM_FEATURES = [["listings","Listings: review, edit, add"],["share","Share to WhatsApp"],["announce","Announcements"],["wanted","Wanted requests"],["codes","Discount codes"],
@@ -137,6 +137,7 @@ function tab(t){
   if (t==="announce") loadAnn();
   if (t==="share") loadShare();
   if (t==="money") loadMoney();
+  if (t==="sellers") loadHolds();
 }
 document.querySelectorAll("#adminView .tabs button").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 
@@ -1631,3 +1632,54 @@ const RECOVERY = /type=recovery/.test(location.hash);
 if (sb){ if (!RECOVERY) enter(); else askNewPassword();
   sb.auth.onAuthStateChange((ev)=>{ if (ev==="PASSWORD_RECOVERY") askNewPassword(); if (ev==="SIGNED_OUT"){ $("#loginView").hidden=false; $("#adminView").hidden=true; } }); }
 else showMsg("Add your Supabase details to config.js first.","err",$("#loginMsg"));
+
+/* ---------- Sellers: pause, block, resume or delete everything from one number ---------- */
+let SL_CUR = null;
+function slSet(on){ ["#slPause","#slBlock","#slResume","#slDelete"].forEach(id=>$(id).disabled=!on); }
+async function slFind(){
+  const p = $("#slPhone").value.trim(); slSet(false); $("#slInfo").textContent = "";
+  if (!p) { $("#slPhone").focus(); return; }
+  const {data, error} = await sb.rpc("admin_seller", {p_phone:p});
+  if (error) { showMsg(error.message, "err", $("#slMsg")); return; }
+  SL_CUR = p; const c = data.counts || {}, h = data.hold;
+  const parts = [["live","live"],["pending","waiting review"],["paused","paused"],["sold","sold"],["rejected","rejected"]].filter(([k])=>c[k]).map(([k,l])=>c[k]+" "+l);
+  $("#slInfo").textContent = (parts.length ? parts.join(" · ") : "No posts from this number")
+    + (h ? "  —  " + (h.mode==="block" ? "BLOCKED" : "PAUSED") + (h.reason ? " ("+h.reason+")" : "") + " on " + new Date(h.at).toLocaleDateString() : "  —  active");
+  slSet(true); $("#slResume").disabled = !h && !c.paused; $("#slDelete").disabled = !Object.keys(c).length;
+}
+async function slAct(action){
+  if (!SL_CUR) return;
+  const ask = {pause:"Hide every live and pending post of "+SL_CUR+"?",
+               block:"Block "+SL_CUR+"? Its posts are hidden and it can't post again until you resume it.",
+               resume:"Put back the paused posts of "+SL_CUR+" and remove the block?",
+               delete:"Delete ALL posts of "+SL_CUR+" for good? This can't be undone."}[action];
+  if (!confirm(ask)) return;
+  if (action==="delete" && prompt("Type DELETE to confirm")!=="DELETE") return;
+  const {data, error} = await sb.rpc("admin_seller_action", {p_phone:SL_CUR, p_action:action, p_reason:$("#slReason").value.trim()||null});
+  if (error) { showMsg(error.message, "err", $("#slMsg")); return; }
+  const done = {pause:"Paused", block:"Blocked", resume:"Resumed", delete:"Deleted"}[action];
+  showMsg(done+": "+data+" post"+(data===1?"":"s")+".", "ok", $("#slMsg"));
+  await slFind(); loadHolds(); if (typeof loadAll==="function") loadAll();
+}
+async function loadHolds(){
+  const box = $("#slHolds"); if (!box) return;
+  const {data, error} = await sb.rpc("admin_seller_holds");
+  box.textContent = "";
+  if (error) { box.textContent = error.message; return; }
+  if (!data || !data.length) { box.textContent = "Nobody is paused or blocked."; return; }
+  data.forEach(r=>{
+    const row = document.createElement("div"); row.className = "item";
+    const t = document.createElement("div");
+    const b = document.createElement("b"); b.dir = "ltr"; b.textContent = r.phone; t.appendChild(b);
+    t.appendChild(document.createTextNode("  " + (r.mode==="block" ? "Blocked" : "Paused") + " · " + r.paused + " hidden" + (r.reason ? " · " + r.reason : "") + " · " + new Date(r.created_at).toLocaleDateString() + (r.created_by ? " · " + r.created_by : "")));
+    const go = document.createElement("button"); go.type = "button"; go.className = "btn ghost small"; go.textContent = "Open";
+    go.onclick = () => { $("#slPhone").value = r.phone; slFind(); $("#slPhone").scrollIntoView({behavior:"smooth", block:"center"}); };
+    row.append(t, go); box.appendChild(row);
+  });
+}
+if ($("#slFind")){
+  $("#slFind").onclick = slFind;
+  $("#slPhone").addEventListener("keydown", e=>{ if (e.key==="Enter") slFind(); });
+  $("#slPause").onclick = ()=>slAct("pause"); $("#slBlock").onclick = ()=>slAct("block");
+  $("#slResume").onclick = ()=>slAct("resume"); $("#slDelete").onclick = ()=>slAct("delete");
+}

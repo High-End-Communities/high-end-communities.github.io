@@ -923,3 +923,7 @@ footer .termslink .linkbtn{color:inherit;font-size:inherit;text-decoration:under
 
 /* one-tap retry when the phone's share sheet needs a fresh tap */
 .share-again{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9999;box-shadow:0 6px 20px rgba(0,0,0,.25);white-space:nowrap}
+
+/* admin: destructive action */
+.btn.danger{background:#a23b2f;color:#fff;border-color:#a23b2f}
+.btn.danger:disabled{opacity:.45}
