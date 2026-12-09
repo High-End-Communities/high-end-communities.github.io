@@ -850,7 +850,7 @@ async function drawGroupPoster(P, L, id, k){
 }
 async function exportGroupPoster(L, id){
   await ensureFonts(); if (!L.photos || !L.photos.length) L.photos = await loadPhotos({id,L});
-  const k = 1080/GW, c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
+  const k = 1080*POSTER_X/GW, c = document.createElement("canvas"); c.width = 1080*POSTER_X; c.height = 1350*POSTER_X;
   FLYER_IMAGE = true; try{ await drawGroupPoster(canvasPainter(c.getContext("2d"),k), L, id, k); } finally{ FLYER_IMAGE = false; }
   const blob = await new Promise(r=>c.toBlob(r,"image/jpeg",0.9));
   const file = new File([blob], fileBase(L)+"-group.jpg", {type:"image/jpeg"});
@@ -878,6 +878,8 @@ function shareAgainSheet(data){
    1080 × 1350 (4:5) like the classic one, so WhatsApp shows it whole in the chat; JPEG kept light.
    The make's logo comes from the admin's "Make logos" list; without one the make is set in type. */
 const SHOW_TYPES = ["bike","car"];
+const POSTER_X = 3;   // group posters render at 3x (3240 x 4050) for sharp WhatsApp HD photos
+let SP_S = 1;          // device scale while drawing the showcase poster: shadows and blur do not follow ctx.scale
 let _MAKE_LOGOS = null;
 function mkKey(s){ return String(s||"").toLowerCase().replace(/[^a-z0-9؀-ۿ]/g,""); }
 async function makeLogos(){
@@ -897,14 +899,14 @@ function spChrome(ctx,t,x,y,f){
   ctx.save(); ctx.font=`${f}px Anton,Impact,sans-serif`; ctx.translate(x,y); ctx.transform(1,0,-0.2,1,0,0); ctx.textAlign="center";
   const g=ctx.createLinearGradient(0,-f*0.8,0,0);
   g.addColorStop(0,"#ffffff"); g.addColorStop(0.35,"#d7dade"); g.addColorStop(0.5,"#7c838c"); g.addColorStop(0.56,"#c5c9ce"); g.addColorStop(1,"#f4f5f6");
-  ctx.lineJoin="round"; ctx.shadowColor="rgba(0,0,0,.75)"; ctx.shadowBlur=24; ctx.shadowOffsetY=8;
+  ctx.lineJoin="round"; ctx.shadowColor="rgba(0,0,0,.75)"; ctx.shadowBlur=24*SP_S; ctx.shadowOffsetY=8*SP_S;
   ctx.lineWidth=14; ctx.strokeStyle="#15171b"; ctx.strokeText(t,0,0);
   ctx.shadowColor="transparent"; ctx.lineWidth=4; ctx.strokeStyle="#9aa1a9"; ctx.strokeText(t,0,0);
   ctx.fillStyle=g; ctx.fillText(t,0,0); ctx.restore();
 }
 function spLined(ctx,t,y,size,color,ls,lineCol){   // centred caps with rules either side
   ctx.save(); ctx.font=`${size}px Anton,Impact,sans-serif`; if ("letterSpacing" in ctx) ctx.letterSpacing=ls+"px";
-  const w=Math.min(ctx.measureText(t).width, 900); ctx.fillStyle=color; ctx.textAlign="center"; ctx.shadowColor="rgba(0,0,0,.8)"; ctx.shadowBlur=10;
+  const w=Math.min(ctx.measureText(t).width, 900); ctx.fillStyle=color; ctx.textAlign="center"; ctx.shadowColor="rgba(0,0,0,.8)"; ctx.shadowBlur=10*SP_S;
   ctx.fillText(t,540,y,900); ctx.fillStyle=lineCol||color; const lw=540-w/2-110;
   if (lw>30){ ctx.fillRect(80,y-size*0.33,lw,5); ctx.fillRect(540+w/2+30,y-size*0.33,lw,5); } ctx.restore();
 }
@@ -957,7 +959,7 @@ async function drawShowPoster(ctx, L, id){
   ctx.fillStyle=SP_INK; ctx.fillRect(0,0,1080,1350);
   let ptop = 120;
   if (photo){
-    ctx.save(); ctx.filter="blur(28px) brightness(.45)"; spCover(ctx,photo,-60,-60,1200,1470,0.5); ctx.restore();
+    ctx.save(); ctx.filter=`blur(${28*SP_S}px) brightness(.45)`; spCover(ctx,photo,-60,-60,1200,1470,0.5); ctx.restore();
     const RY=120, RH=780, ar=photo.naturalWidth/photo.naturalHeight;
     if (ar > 1.15*1080/RH){ const h=1080/ar; ptop=RY+RH-h-20; ctx.drawImage(photo,0,ptop,1080,h); } else spCover(ctx,photo,0,RY,1080,RH,0.55);
   }
@@ -967,7 +969,7 @@ async function drawShowPoster(ctx, L, id){
   // the make: its logo when the admin added one, otherwise its name
   if (mlogo){
     const r=Math.min(380/mlogo.naturalWidth, 104/mlogo.naturalHeight), w=mlogo.naturalWidth*r, h=mlogo.naturalHeight*r;
-    ctx.save(); ctx.shadowColor="rgba(0,0,0,.7)"; ctx.shadowBlur=18; ctx.drawImage(mlogo,540-w/2,20+(104-h)/2,w,h); ctx.restore();
+    ctx.save(); ctx.shadowColor="rgba(0,0,0,.7)"; ctx.shadowBlur=18*SP_S; ctx.drawImage(mlogo,540-w/2,20+(104-h)/2,w,h); ctx.restore();
   } else if (f.brand) spLined(ctx, String(f.brand).toUpperCase(), 88, 44, "#ffffff", 10, SP_OR);
   // model in chrome; a long model spills its last words onto a ruled line
   const model = String(f.model||titleOf(L)).trim().toUpperCase(); let title = model, trim = "";
@@ -976,7 +978,7 @@ async function drawShowPoster(ctx, L, id){
   if (trim) spLined(ctx, trim, 322, 46, "#f2f2f2", 14);
   const eng = f.engine ? fmt(f.engine)+" "+(f.engine_unit==="ci" ? "ci" : "cc") : "";
   const sub = [f.year, eng, L.type==="car" ? f.gearbox : ""].filter(Boolean).join("  •  ");
-  if (sub){ ctx.save(); ctx.font=F(38); if ("letterSpacing" in ctx) ctx.letterSpacing="6px"; ctx.textAlign="center"; ctx.fillStyle="#f2f2f2"; ctx.shadowColor="rgba(0,0,0,.85)"; ctx.shadowBlur=10; ctx.fillText(sub, 540, trim?380:322); ctx.restore(); }
+  if (sub){ ctx.save(); ctx.font=F(38); if ("letterSpacing" in ctx) ctx.letterSpacing="6px"; ctx.textAlign="center"; ctx.fillStyle="#f2f2f2"; ctx.shadowColor="rgba(0,0,0,.85)"; ctx.shadowBlur=10*SP_S; ctx.fillText(sub, 540, trim?380:322); ctx.restore(); }
   // mileage and price
   if (f.mileage !== undefined && f.mileage !== ""){
     ctx.save(); ctx.fillStyle="rgba(14,15,18,.88)"; ctx.strokeStyle="#5b6068"; ctx.lineWidth=3; spRound(ctx,36,906,430,104,52); ctx.fill(); ctx.stroke(); ctx.restore();
@@ -986,7 +988,7 @@ async function drawShowPoster(ctx, L, id){
   }
   spBrush(ctx,500,888,548,104,SP_OR);
   const price = priceStr(f);
-  ctx.save(); ctx.translate(774,972); ctx.transform(1,0,-0.18,1,0,0); ctx.textAlign="center"; ctx.fillStyle="#fff"; ctx.shadowColor="rgba(0,0,0,.45)"; ctx.shadowBlur=8; ctx.shadowOffsetY=4;
+  ctx.save(); ctx.translate(774,972); ctx.transform(1,0,-0.18,1,0,0); ctx.textAlign="center"; ctx.fillStyle="#fff"; ctx.shadowColor="rgba(0,0,0,.45)"; ctx.shadowBlur=8*SP_S; ctx.shadowOffsetY=4*SP_S;
   spFit(ctx,F,86,40,price,500); ctx.fillText(price,0,0); ctx.restore();
   const tag = [f.condition, f.paint==="Yes" ? "Original paint" : ""].filter(Boolean).join(" · ").toUpperCase();
   if (tag){ spBrush(ctx,560,1000,420,44,SP_OR2); ctx.save(); ctx.translate(770,1035); ctx.transform(1,0,-0.18,1,0,0); ctx.textAlign="center"; ctx.fillStyle="#111"; if ("letterSpacing" in ctx) ctx.letterSpacing="3px"; spFit(ctx,F,36,22,tag,380); ctx.fillText(tag,0,0); ctx.restore(); }
@@ -1021,14 +1023,15 @@ async function exportShowPoster(L, id){
   if (!SHOW_TYPES.includes(L.type)) return exportGroupPoster(L, id);
   await ensureFonts(); try { await document.fonts.load('40px Anton'); } catch(e){}
   if (!L.photos || !L.photos.length) L.photos = await loadPhotos({id,L});
-  const c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
-  FLYER_IMAGE = true; try { await drawShowPoster(c.getContext("2d"), L, id); } finally { FLYER_IMAGE = false; }
-  const blob = await new Promise(r=>c.toBlob(r,"image/jpeg",0.86));
+  const c = document.createElement("canvas"); c.width = 1080*POSTER_X; c.height = 1350*POSTER_X;
+  const ctx = c.getContext("2d"); ctx.imageSmoothingQuality = "high"; ctx.scale(POSTER_X, POSTER_X); SP_S = POSTER_X;
+  FLYER_IMAGE = true; try { await drawShowPoster(ctx, L, id); } finally { FLYER_IMAGE = false; SP_S = 1; }
+  const blob = await new Promise(r=>c.toBlob(r,"image/jpeg",0.9));
   const file = new File([blob], fileBase(L)+"-showcase.jpg", {type:"image/jpeg"});
   const data = { files:[file], text: shareText(L,id).trim() };
   if (navigator.canShare && navigator.canShare({files:[file]})){
     try { await navigator.share(data); return; }
     catch(e){ if (e && e.name==="AbortError") return; if (e && e.name==="NotAllowedError"){ shareAgainSheet(data); return; } }
   }
-  await saveFile(file.name, blob, c.toDataURL("image/jpeg",0.86));
+  await saveFile(file.name, blob, c.toDataURL("image/jpeg",0.9));
 }
