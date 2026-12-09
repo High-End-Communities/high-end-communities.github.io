@@ -475,9 +475,10 @@
     <div data-pane="logos" hidden>
       <div class="card" style="margin-bottom:12px">
         <b>Make logos for the showcase poster</b>
-        <div class="hint">Motorcycles and cars: when a listing's brand matches a make here, its logo goes at the top of the showcase poster. Without a match the brand name is written instead. Use a PNG with a transparent background; light or white logos look best on the dark poster.</div>
-        <label for="lgMake" style="margin-top:10px">Make (as sellers usually write it)</label>
-        <input id="lgMake" maxlength="60" placeholder="e.g. Harley-Davidson">
+        <div class="hint">Pick a make from the list (✓ = has a logo already), choose the logo image and save. Motorcycles and cars: the matching logo goes at the top of the showcase poster; without one the brand name is written instead. Use a PNG with a transparent background; light or white logos look best on the dark poster.</div>
+        <label for="lgPick" style="margin-top:10px">Make</label>
+        <select id="lgPick"><option value="">Loading makes…</option></select>
+        <input id="lgMake" maxlength="60" placeholder="Type the make, e.g. Harley-Davidson" hidden style="margin-top:6px">
         <label for="lgAlias" style="margin-top:10px">Other spellings (comma separated, optional)</label>
         <input id="lgAlias" maxlength="300" placeholder="e.g. Harley, HD, هارلي">
         <label for="lgFile" style="margin-top:10px">Logo image</label>
@@ -623,6 +624,6 @@
 <script src="js/business.js?v=a7463cc7"></script>
 <script src="js/ui.js?v=6c284ffb"></script>
 
-<script src="admin.js?v=95c1d3e3"></script>
+<script src="admin.js?v=eba0e09c"></script>
 </body>
 </html>

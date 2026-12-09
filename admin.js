@@ -1696,9 +1696,44 @@ function lgShrink(file){   // keep each logo small: at most 600 px wide, PNG (ke
     fr.readAsDataURL(file);
   });
 }
+const LG_COMMON = {
+  "Motorcycles": ["Harley-Davidson","BMW Motorrad","Ducati","KTM","Triumph","Honda","Yamaha","Kawasaki","Suzuki","Indian","Aprilia","MV Agusta","Royal Enfield","Benelli","Husqvarna","CFMoto","Vespa","Can-Am"],
+  "Cars": ["Mercedes-Benz","BMW","Porsche","Audi","Land Rover","Range Rover","Lexus","Toyota","Ferrari","Lamborghini","Bentley","Rolls-Royce","Maserati","Aston Martin","McLaren","Jeep","Ford","Chevrolet","Cadillac","GMC","Nissan","Volkswagen","Volvo","Jaguar","Mini","Hyundai","Kia","Tesla"]
+};
+let LG_ROWS = [];
+function lgPickChanged(){
+  const v = $("#lgPick").value, other = v === "__other";
+  $("#lgMake").hidden = !other;
+  if (other) { $("#lgMake").value = ""; $("#lgAlias").value = ""; $("#lgMake").focus(); return; }
+  $("#lgMake").value = v;
+  const r = LG_ROWS.find(x => x.key === mkKey(v)); $("#lgAlias").value = r ? (r.aliases || "") : "";
+}
+async function fillLogoPick(rows){
+  const sel = $("#lgPick"); if (!sel) return;
+  const keep = sel.value, have = new Set(rows.map(r => r.key)), seen = new Set(), cnt = {};
+  try {   // brands sellers actually typed on motorcycle and car listings, most used spelling first
+    const {data} = await sb.from("listings").select("brand:f->>brand").in("type", SHOW_TYPES).neq("status","rejected").limit(3000);
+    (data||[]).forEach(d => { const b = String(d.brand||"").trim(); if (b) cnt[b] = (cnt[b]||0) + 1; });
+  } catch(e){}
+  const byKey = {}; Object.entries(cnt).sort((a,b)=>b[1]-a[1]).forEach(([b,n]) => { const k = mkKey(b); if (k && !byKey[k]) byKey[k] = {name:b, n:0}; if (k) byKey[k].n += n; });
+  sel.textContent = "";
+  const opt = (parent, value, label) => { const o = document.createElement("option"); o.value = value; o.textContent = label; parent.appendChild(o); };
+  const group = label => { const g = document.createElement("optgroup"); g.label = label; sel.appendChild(g); return g; };
+  opt(sel, "", "Choose a make…");
+  if (rows.length){ const g = group("Saved logos"); rows.forEach(r => { seen.add(r.key); opt(g, r.make, "✓ " + r.make); }); }
+  const used = Object.entries(byKey).filter(([k]) => !have.has(k)).sort((a,b)=>b[1].n-a[1].n);
+  if (used.length){ const g = group("In your listings (no logo yet)"); used.forEach(([k,v]) => { seen.add(k); opt(g, v.name, v.name + "  (" + v.n + ")"); }); }
+  for (const [label, list] of Object.entries(LG_COMMON)){
+    const left = list.filter(m => !seen.has(mkKey(m))); if (!left.length) continue;
+    const g = group(label); left.forEach(m => { seen.add(mkKey(m)); opt(g, m, m); });
+  }
+  opt(sel, "__other", "➕ Other (type it)");
+  if (keep && [...sel.options].some(o => o.value === keep)) sel.value = keep;
+}
 async function loadLogos(){
   const box = $("#lgList"); if (!box) return;
   const {data, error} = await sb.from("make_logos").select("key,make,aliases,logo,updated_at").order("make");
+  LG_ROWS = data || []; fillLogoPick(LG_ROWS);
   box.textContent = "";
   if (error) { box.textContent = /make_logos/.test(error.message) ? "Run update27.sql in Supabase first." : error.message; return; }
   if (!data || !data.length) { box.textContent = "No logos yet."; return; }
@@ -1708,7 +1743,8 @@ async function loadLogos(){
     const t = document.createElement("div"); const b = document.createElement("b"); b.textContent = r.make; t.appendChild(b);
     if (r.aliases) t.appendChild(document.createTextNode("  · " + r.aliases));
     const ed = document.createElement("button"); ed.type = "button"; ed.className = "btn ghost small"; ed.textContent = "Edit";
-    ed.onclick = () => { $("#lgMake").value = r.make; $("#lgAlias").value = r.aliases || ""; $("#lgMake").scrollIntoView({behavior:"smooth", block:"center"}); };
+    ed.textContent = "Change logo";
+    ed.onclick = () => { $("#lgPick").value = r.make; lgPickChanged(); $("#lgPick").scrollIntoView({behavior:"smooth", block:"center"}); $("#lgFile").click(); };
     const del = btn("Delete", "btn ghost small", async ()=>{
       if (!confirm("Delete the " + r.make + " logo?")) return;
       const {error} = await sb.rpc("admin_make_logo_delete", {p_key:r.key});
@@ -1718,13 +1754,15 @@ async function loadLogos(){
   });
 }
 if ($("#lgSave")){
+  $("#lgPick").onchange = lgPickChanged;
   $("#lgSave").onclick = async () => {
     const make = $("#lgMake").value.trim(), aliases = $("#lgAlias").value.trim(), file = $("#lgFile").files[0];
-    if (!make) { $("#lgMake").focus(); return; }
+    if (!make) { ($("#lgMake").hidden ? $("#lgPick") : $("#lgMake")).focus(); showMsg("Choose a make first.", "err", $("#lgMsg")); return; }
+    if (!file && !LG_ROWS.some(r => r.key === mkKey(make))) { $("#lgFile").focus(); showMsg("Choose the logo image.", "err", $("#lgMsg")); return; }
     let logo = null;
     if (file) { try { logo = await lgShrink(file); } catch(e){ showMsg(e.message, "err", $("#lgMsg")); return; } }
     const {error} = await sb.rpc("admin_make_logo_save", {p_make:make, p_aliases:aliases, p_logo:logo});
     if (error) { showMsg(error.message, "err", $("#lgMsg")); return; }
-    showMsg("Saved " + make + ".", "ok", $("#lgMsg")); $("#lgFile").value = ""; _MAKE_LOGOS = null; loadLogos();
+    showMsg("Saved " + make + ".", "ok", $("#lgMsg")); $("#lgFile").value = ""; $("#lgPick").value = ""; $("#lgMake").value = ""; $("#lgMake").hidden = true; $("#lgAlias").value = ""; _MAKE_LOGOS = null; loadLogos();
   };
 }
