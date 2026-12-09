@@ -18,7 +18,7 @@
 <meta name="apple-mobile-web-app-title" content="High End">
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500;6..96,600&family=Jost:wght@300;400;500;600&family=Roboto+Slab:wght@600;700;800&family=Inter:wght@400;500;600&family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500;6..96,600&family=Jost:wght@300;400;500;600&family=Roboto+Slab:wght@600;700;800&family=Anton&family=Inter:wght@400;500;600&family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="common.css?v=982db4a7">
 </head>
 <body>
@@ -57,6 +57,7 @@
         <button type="button" data-tab="sold">🏁 Sold <span id="nSold"></span></button>
         <button type="button" data-tab="add">➕ Add / edit</button>
         <button type="button" data-tab="sellers">🚫 Sellers</button>
+        <button type="button" data-tab="logos">🏷️ Make logos</button>
       </div>
       <div class="tabgrp"><span class="tg">Community</span>
         <button type="button" data-tab="wanted">🔎 Wanted <span id="nWanted"></span></button>
@@ -471,6 +472,21 @@
       </div>
       <div class="card"><b>Paused and blocked numbers</b><div class="list" id="slHolds"></div></div>
     </div>
+    <div data-pane="logos" hidden>
+      <div class="card" style="margin-bottom:12px">
+        <b>Make logos for the showcase poster</b>
+        <div class="hint">Motorcycles and cars: when a listing's brand matches a make here, its logo goes at the top of the showcase poster. Without a match the brand name is written instead. Use a PNG with a transparent background; light or white logos look best on the dark poster.</div>
+        <label for="lgMake" style="margin-top:10px">Make (as sellers usually write it)</label>
+        <input id="lgMake" maxlength="60" placeholder="e.g. Harley-Davidson">
+        <label for="lgAlias" style="margin-top:10px">Other spellings (comma separated, optional)</label>
+        <input id="lgAlias" maxlength="300" placeholder="e.g. Harley, HD, هارلي">
+        <label for="lgFile" style="margin-top:10px">Logo image</label>
+        <input id="lgFile" type="file" accept="image/png,image/webp,image/svg+xml,image/jpeg">
+        <div class="dlrow" style="margin-top:10px"><button type="button" class="btn primary small" id="lgSave">Save logo</button></div>
+        <div id="lgMsg"></div>
+      </div>
+      <div class="card"><b>Saved logos</b><div class="list" id="lgList"></div></div>
+    </div>
     <div data-pane="codes" hidden>
       <div class="card" style="margin-bottom:12px">
         <label for="codeIn"><b>Confirm a discount code</b> (when the buyer sends it on WhatsApp)</label>
@@ -605,8 +621,8 @@
 <script src="js/export.js?v=ce5501c4"></script>
 <script src="js/data.js?v=ac4dc2b3"></script>
 <script src="js/business.js?v=a7463cc7"></script>
-<script src="js/ui.js?v=f0d237cd"></script>
+<script src="js/ui.js?v=6c284ffb"></script>
 
-<script src="admin.js?v=7db8cd36"></script>
+<script src="admin.js?v=95c1d3e3"></script>
 </body>
 </html>

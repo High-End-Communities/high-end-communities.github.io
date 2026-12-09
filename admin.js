@@ -51,7 +51,7 @@ $("#logout").onclick = async ()=>{ await sb.auth.signOut(); location.reload(); }
 
 /* ---------- what this admin may manage (set by the root admin) ---------- */
 let ME = {root:false, full:true, perms:[]};
-const TAB_PERM = {pending:"listings", live:"listings", sold:"listings", add:"listings", sellers:"listings", codes:"codes", sponsors:"sponsors", limits:"settings", settings:"settings", admins:"settings",
+const TAB_PERM = {pending:"listings", live:"listings", sold:"listings", add:"listings", sellers:"listings", logos:"listings", codes:"codes", sponsors:"sponsors", limits:"settings", settings:"settings", admins:"settings",
   inspect:"inspect", ratings:"ratings", wanted:"wanted", announce:"announce", share:"share", money:"money", stats:"stats"};
 const PERM_SECTIONS = [["moto","🏍️ Motorcycles"],["watch","⌚ Watches"],["car","🚗 Cars"],["boat","🛥️ Marine"],["desert","🏜️ Dune Riders"],["equine","🐎 Equine"],["art","🎨 Art"],["estate","🏠 Real estate"],["bag","👜 The Boutique (ladies)"]];
 const PERM_FEATURES = [["listings","Listings: review, edit, add"],["share","Share to WhatsApp"],["announce","Announcements"],["wanted","Wanted requests"],["codes","Discount codes"],
@@ -138,6 +138,7 @@ function tab(t){
   if (t==="share") loadShare();
   if (t==="money") loadMoney();
   if (t==="sellers") loadHolds();
+  if (t==="logos") loadLogos();
 }
 document.querySelectorAll("#adminView .tabs button").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 
@@ -1325,7 +1326,7 @@ $("#form").addEventListener("submit", async e=>{
     const p=document.createElement("p"); p.textContent = editing?"✅ Saved.":"✅ Published — it's live.";
     const sh=document.createElement("a"); sh.className="btn wa"; sh.target="_blank"; sh.rel="noopener"; sh.textContent="Share to WhatsApp group"; sh.href=waHref(shareText(L,id));
     const r=document.createElement("div"); r.className="dlrow";
-    r.append(btn("Share poster to group","btn ghost small",()=>exportGroupPoster(L,id)), btn("🖼️ Flyer image","btn ghost small",()=>exportImage(L,id)), btn("📄 Flyer PDF","btn ghost small",()=>exportPdf(L,id)));
+    r.append(btn("Share poster to group","btn ghost small",()=>exportGroupPoster(L,id)), ...(SHOW_TYPES.includes(L.type) ? [btn("🏁 Showcase poster","btn ghost small",()=>exportShowPoster(L,id))] : []), btn("🖼️ Flyer image","btn ghost small",()=>exportImage(L,id)), btn("📄 Flyer PDF","btn ghost small",()=>exportPdf(L,id)));
     d.append(p, sh, r); d.classList.add("show");
     endEdit(); $("#dumpIn").value="";
     loadAll();
@@ -1682,4 +1683,48 @@ if ($("#slFind")){
   $("#slPhone").addEventListener("keydown", e=>{ if (e.key==="Enter") slFind(); });
   $("#slPause").onclick = ()=>slAct("pause"); $("#slBlock").onclick = ()=>slAct("block");
   $("#slResume").onclick = ()=>slAct("resume"); $("#slDelete").onclick = ()=>slAct("delete");
+}
+
+/* ---------- Make logos: shown at the top of the showcase poster (motorcycles & cars) ---------- */
+function lgShrink(file){   // keep each logo small: at most 600 px wide, PNG (keeps transparency)
+  return new Promise((res, rej)=>{
+    const fr = new FileReader(); fr.onerror = rej;
+    fr.onload = () => { const im = new Image(); im.onerror = ()=>rej(new Error("That file isn't an image.")); im.onload = () => {
+      const w = im.naturalWidth || 600, h = im.naturalHeight || 200, r = Math.min(1, 600/w, 240/h);
+      const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w*r)); c.height = Math.max(1, Math.round(h*r));
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL("image/png")); }; im.src = fr.result; };
+    fr.readAsDataURL(file);
+  });
+}
+async function loadLogos(){
+  const box = $("#lgList"); if (!box) return;
+  const {data, error} = await sb.from("make_logos").select("key,make,aliases,logo,updated_at").order("make");
+  box.textContent = "";
+  if (error) { box.textContent = /make_logos/.test(error.message) ? "Run update27.sql in Supabase first." : error.message; return; }
+  if (!data || !data.length) { box.textContent = "No logos yet."; return; }
+  data.forEach(r=>{
+    const row = document.createElement("div"); row.className = "item";
+    const im = document.createElement("img"); im.src = r.logo; im.alt = r.make; im.style.cssText = "height:38px;max-width:120px;object-fit:contain;background:#1a1b1f;padding:4px;border-radius:6px";
+    const t = document.createElement("div"); const b = document.createElement("b"); b.textContent = r.make; t.appendChild(b);
+    if (r.aliases) t.appendChild(document.createTextNode("  · " + r.aliases));
+    const ed = document.createElement("button"); ed.type = "button"; ed.className = "btn ghost small"; ed.textContent = "Edit";
+    ed.onclick = () => { $("#lgMake").value = r.make; $("#lgAlias").value = r.aliases || ""; $("#lgMake").scrollIntoView({behavior:"smooth", block:"center"}); };
+    const del = btn("Delete", "btn ghost small", async ()=>{
+      if (!confirm("Delete the " + r.make + " logo?")) return;
+      const {error} = await sb.rpc("admin_make_logo_delete", {p_key:r.key});
+      if (error) showMsg(error.message, "err", $("#lgMsg")); else { _MAKE_LOGOS = null; loadLogos(); }
+    });
+    row.append(im, t, ed, del); box.appendChild(row);
+  });
+}
+if ($("#lgSave")){
+  $("#lgSave").onclick = async () => {
+    const make = $("#lgMake").value.trim(), aliases = $("#lgAlias").value.trim(), file = $("#lgFile").files[0];
+    if (!make) { $("#lgMake").focus(); return; }
+    let logo = null;
+    if (file) { try { logo = await lgShrink(file); } catch(e){ showMsg(e.message, "err", $("#lgMsg")); return; } }
+    const {error} = await sb.rpc("admin_make_logo_save", {p_make:make, p_aliases:aliases, p_logo:logo});
+    if (error) { showMsg(error.message, "err", $("#lgMsg")); return; }
+    showMsg("Saved " + make + ".", "ok", $("#lgMsg")); $("#lgFile").value = ""; _MAKE_LOGOS = null; loadLogos();
+  };
 }
