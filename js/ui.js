@@ -56,10 +56,11 @@ function buildCard(item, mode){
       const sh=document.createElement("a"); sh.href=waHref(shareText(L,id)); sh.target="_blank"; sh.rel="noopener"; sh.textContent="↗ Share";
       const bI=document.createElement("button"); bI.type="button"; bI.textContent="Image"; bI.onclick=()=>exportImage(L,id);
       const bG=(ADMIN_PAGE||POST_PAGE) ? document.createElement("button") : null; if (bG){ bG.type="button"; bG.textContent="Share poster to group"; bG.onclick=()=>exportGroupPoster(L,id); }
+      const bS=(bG && SHOW_TYPES.includes(L.type)) ? document.createElement("button") : null; if (bS){ bS.type="button"; bS.textContent="Showcase poster"; bS.onclick=()=>exportShowPoster(L,id); }
       const bP=document.createElement("button"); bP.type="button"; bP.textContent="PDF"; bP.onclick=()=>exportPdf(L,id);
       const bH=document.createElement("button"); bH.type="button"; bH.textContent="HD image"; bH.onclick=()=>exportHD(L,id,false);
       const bHP=document.createElement("button"); bHP.type="button"; bHP.textContent="HD PDF"; bHP.onclick=()=>exportHD(L,id,true);
-      c.append(sh,bI,bP,bH,bHP); if (bG) c.insertBefore(bG, bI);
+      c.append(sh,bI,bP,bH,bHP); if (bG) c.insertBefore(bG, bI); if (bS) c.insertBefore(bS, bI);
     }
   }
   if (mode==="public"){
@@ -871,4 +872,163 @@ function shareAgainSheet(data){
   b.textContent = (window.HE_LANG==="ar") ? "الصورة جاهزة: شاركها على الواتساب" : (window.HE_LANG==="fr" ? "L'affiche est prête : partager sur WhatsApp" : "Poster ready: share to WhatsApp");
   b.onclick = async () => { b.remove(); try { await navigator.share(data); } catch(e){} };
   document.body.appendChild(b); setTimeout(()=>b.remove(), 30000);
+}
+
+/* ---------- Showcase poster (motorcycles & cars): the group poster's second style ----------
+   1080 × 1350 (4:5) like the classic one, so WhatsApp shows it whole in the chat; JPEG kept light.
+   The make's logo comes from the admin's "Make logos" list; without one the make is set in type. */
+const SHOW_TYPES = ["bike","car"];
+let _MAKE_LOGOS = null;
+function mkKey(s){ return String(s||"").toLowerCase().replace(/[^a-z0-9؀-ۿ]/g,""); }
+async function makeLogos(){
+  if (_MAKE_LOGOS) return _MAKE_LOGOS;
+  try { const {data} = sb ? await sb.from("make_logos").select("key,make,aliases,logo") : {data:null}; _MAKE_LOGOS = data || []; } catch(e){ _MAKE_LOGOS = []; }
+  return _MAKE_LOGOS;
+}
+async function logoForMake(make){
+  const k = mkKey(make); if (!k) return null;
+  const r = (await makeLogos()).find(x => x.key===k || String(x.aliases||"").split(/[,،\n]/).map(mkKey).filter(Boolean).includes(k));
+  return r ? loadSrc(r.logo).catch(()=>null) : null;
+}
+const SP_OR = "#f47a1f", SP_OR2 = "#ffb000", SP_INK = "#0e0f12";
+function spCover(ctx,im,x,y,w,h,fy){ const s=Math.max(w/im.naturalWidth,h/im.naturalHeight), iw=im.naturalWidth*s, ih=im.naturalHeight*s; ctx.drawImage(im,x+(w-iw)/2,y+(h-ih)*fy,iw,ih); }
+function spFit(ctx, font, size, min, t, maxW){ let f=size; ctx.font=font(f); while (ctx.measureText(t).width>maxW && f>min){ f-=4; ctx.font=font(f); } return f; }
+function spChrome(ctx,t,x,y,f){
+  ctx.save(); ctx.font=`${f}px Anton,Impact,sans-serif`; ctx.translate(x,y); ctx.transform(1,0,-0.2,1,0,0); ctx.textAlign="center";
+  const g=ctx.createLinearGradient(0,-f*0.8,0,0);
+  g.addColorStop(0,"#ffffff"); g.addColorStop(0.35,"#d7dade"); g.addColorStop(0.5,"#7c838c"); g.addColorStop(0.56,"#c5c9ce"); g.addColorStop(1,"#f4f5f6");
+  ctx.lineJoin="round"; ctx.shadowColor="rgba(0,0,0,.75)"; ctx.shadowBlur=24; ctx.shadowOffsetY=8;
+  ctx.lineWidth=14; ctx.strokeStyle="#15171b"; ctx.strokeText(t,0,0);
+  ctx.shadowColor="transparent"; ctx.lineWidth=4; ctx.strokeStyle="#9aa1a9"; ctx.strokeText(t,0,0);
+  ctx.fillStyle=g; ctx.fillText(t,0,0); ctx.restore();
+}
+function spLined(ctx,t,y,size,color,ls,lineCol){   // centred caps with rules either side
+  ctx.save(); ctx.font=`${size}px Anton,Impact,sans-serif`; if ("letterSpacing" in ctx) ctx.letterSpacing=ls+"px";
+  const w=Math.min(ctx.measureText(t).width, 900); ctx.fillStyle=color; ctx.textAlign="center"; ctx.shadowColor="rgba(0,0,0,.8)"; ctx.shadowBlur=10;
+  ctx.fillText(t,540,y,900); ctx.fillStyle=lineCol||color; const lw=540-w/2-110;
+  if (lw>30){ ctx.fillRect(80,y-size*0.33,lw,5); ctx.fillRect(540+w/2+30,y-size*0.33,lw,5); } ctx.restore();
+}
+function spBrush(ctx,x,y,w,h,color){
+  ctx.save(); ctx.fillStyle=color; ctx.beginPath(); ctx.moveTo(x+20,y);
+  for (let i=0;i<=12;i++) ctx.lineTo(x+20+(w-20)*i/12, y+(i%2?6:-4));
+  ctx.lineTo(x+w+18,y+h*0.3); ctx.lineTo(x+w-4,y+h*0.55); ctx.lineTo(x+w+10,y+h);
+  for (let i=12;i>=0;i--) ctx.lineTo(x+(w-10)*i/12, y+h+(i%2?5:-3));
+  ctx.lineTo(x-18,y+h*0.62); ctx.lineTo(x+4,y+h*0.4); ctx.closePath(); ctx.fill(); ctx.restore();
+}
+function spIcon(ctx,kind,cx,cy,r,col){
+  ctx.save(); ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=r*0.18; ctx.lineCap="round";
+  const C=rr=>{ ctx.beginPath(); ctx.arc(cx,cy,rr,0,7); ctx.stroke(); };
+  if (kind==="wheel"){ C(r); C(r*0.3); for (let i=0;i<6;i++){ const a=i*Math.PI/3; ctx.beginPath(); ctx.moveTo(cx+Math.cos(a)*r*0.3,cy+Math.sin(a)*r*0.3); ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r); ctx.stroke(); } }
+  else if (kind==="speaker"){ ctx.beginPath(); ctx.moveTo(cx-r*0.9,cy-r*0.3); ctx.lineTo(cx-r*0.4,cy-r*0.3); ctx.lineTo(cx+r*0.1,cy-r*0.8); ctx.lineTo(cx+r*0.1,cy+r*0.8); ctx.lineTo(cx-r*0.4,cy+r*0.3); ctx.lineTo(cx-r*0.9,cy+r*0.3); ctx.closePath(); ctx.fill();
+    for (const q of [0.5,0.85]){ ctx.beginPath(); ctx.arc(cx+r*0.15,cy,r*q,-0.8,0.8); ctx.stroke(); } }
+  else if (kind==="exhaust"){ ctx.lineWidth=r*0.32; ctx.beginPath(); ctx.moveTo(cx-r,cy-r*0.3); ctx.lineTo(cx+r*0.6,cy-r*0.3); ctx.moveTo(cx-r,cy+r*0.35); ctx.lineTo(cx+r*0.6,cy+r*0.35); ctx.stroke(); ctx.lineWidth=r*0.18; ctx.beginPath(); ctx.ellipse(cx+r*0.75,cy,r*0.25,r*0.7,0,0,7); ctx.stroke(); }
+  else if (kind==="bar"){ ctx.beginPath(); ctx.moveTo(cx-r,cy-r*0.5); ctx.quadraticCurveTo(cx-r*0.5,cy+r*0.6,cx,cy+r*0.2); ctx.quadraticCurveTo(cx+r*0.5,cy+r*0.6,cx+r,cy-r*0.5); ctx.stroke(); }
+  else if (kind==="phone"){ ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(cx-r*0.45,cy-r*0.85,r*0.9,r*1.7,r*0.18); else ctx.rect(cx-r*0.45,cy-r*0.85,r*0.9,r*1.7); ctx.stroke(); }
+  else if (kind==="shield"){ ctx.beginPath(); ctx.moveTo(cx-r,cy+r*0.4); ctx.quadraticCurveTo(cx,cy-r*1.2,cx+r,cy+r*0.4); ctx.lineTo(cx-r,cy+r*0.4); ctx.stroke(); }
+  else { ctx.beginPath(); for (let i=0;i<16;i++){ const a=i*Math.PI/8, rr=(i%2)?r*0.72:r; ctx.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr); } ctx.closePath(); ctx.stroke(); C(r*0.3); }
+  ctx.restore();
+}
+function spIconFor(t){ t=String(t).toLowerCase();
+  if (/rim|wheel|disc|brake|galfer|tire|tyre|جنط|فرامل|كاوتش/.test(t)) return "wheel";
+  if (/speaker|audio|sound|stereo|سماع|صوت/.test(t)) return "speaker";
+  if (/exhaust|pipe|muffler|شكمان|عادم/.test(t)) return "exhaust";
+  if (/handle ?bar|grip|lever|mirror|مقود|جادون|مراي/.test(t)) return "bar";
+  if (/phone|holder|gps|carplay|android|شاشة|موبايل/.test(t)) return "phone";
+  if (/windshield|guard|crash|fairing|airbrush|paint|ppf|wrap|زجاج|حماية|دهان/.test(t)) return "shield";
+  return "gear"; }
+function spGauge(ctx,cx,cy,r,col){ ctx.save(); ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=7; ctx.lineCap="round";
+  ctx.beginPath(); ctx.arc(cx,cy,r,Math.PI*0.85,Math.PI*2.15); ctx.stroke();
+  for (let i=0;i<=6;i++){ const a=Math.PI*0.85+i*(Math.PI*1.3/6); ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(cx+Math.cos(a)*r*0.72,cy+Math.sin(a)*r*0.72); ctx.lineTo(cx+Math.cos(a)*r*0.86,cy+Math.sin(a)*r*0.86); ctx.stroke(); }
+  ctx.lineWidth=6; ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+r*0.55,cy-r*0.35); ctx.stroke(); ctx.beginPath(); ctx.arc(cx,cy,8,0,7); ctx.fill(); ctx.restore(); }
+function spPin(ctx,cx,cy,s,col){ ctx.save(); ctx.fillStyle=col; ctx.beginPath(); ctx.arc(cx,cy-s*0.35,s*0.5,Math.PI*0.85,Math.PI*0.15); ctx.lineTo(cx,cy+s*0.75); ctx.closePath(); ctx.fill(); ctx.fillStyle=SP_INK; ctx.beginPath(); ctx.arc(cx,cy-s*0.35,s*0.2,0,7); ctx.fill(); ctx.restore(); }
+function spHandset(ctx,cx,cy,s,col){ ctx.save(); ctx.translate(cx,cy); ctx.rotate(-0.6); ctx.fillStyle=col;
+  const rr=(x,y,w,h,r)=>{ ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x,y,w,h,r); else ctx.rect(x,y,w,h); ctx.fill(); };
+  rr(-s*0.18,-s*0.75,s*0.36,s*1.5,s*0.18); rr(-s*0.18,-s*0.75,s*0.6,s*0.36,s*0.16); rr(-s*0.18,s*0.39,s*0.6,s*0.36,s*0.16); ctx.restore(); }
+function spRound(ctx,x,y,w,h,r){ ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x,y,w,h,r); else ctx.rect(x,y,w,h); }
+function spList(L){   // add-ons the seller typed, one per line/comma; without any, the main specs
+  const a = String(L.f.addons||"").split(/\n|,|،|•|;|\s[-–]\s/).map(s=>s.replace(/^[\s\-*–]+/,"").trim()).filter(s=>s.length>1);
+  if (a.length) return {head:"ADD-ONS & FEATURES", items:a};
+  return {head:"SPECS", items: rows(L).filter(([k])=>!/^(brand|model year|mileage|condition|engine size|original paint|transmission)$/i.test(k)).map(([k,v])=>k+": "+v)};
+}
+async function drawShowPoster(ctx, L, id){
+  const f = L.f||{}, F = s=>`${s}px Anton,Impact,sans-serif`, B = s=>`600 ${s}px Inter,Arial,sans-serif`;
+  const [photo] = await loadPhotoImgs(L.photos, 1); const mlogo = await logoForMake(f.brand);
+  // background: the seller's first photo over its own blurred copy, faded top and bottom, warm glow
+  ctx.fillStyle=SP_INK; ctx.fillRect(0,0,1080,1350);
+  let ptop = 120;
+  if (photo){
+    ctx.save(); ctx.filter="blur(28px) brightness(.45)"; spCover(ctx,photo,-60,-60,1200,1470,0.5); ctx.restore();
+    const RY=120, RH=780, ar=photo.naturalWidth/photo.naturalHeight;
+    if (ar > 1.15*1080/RH){ const h=1080/ar; ptop=RY+RH-h-20; ctx.drawImage(photo,0,ptop,1080,h); } else spCover(ctx,photo,0,RY,1080,RH,0.55);
+  }
+  let g=ctx.createLinearGradient(0,ptop,0,ptop+170); g.addColorStop(0,"rgba(14,15,18,.95)"); g.addColorStop(1,"rgba(14,15,18,0)"); ctx.fillStyle=g; ctx.fillRect(0,ptop,1080,170);
+  g=ctx.createLinearGradient(0,760,0,905); g.addColorStop(0,"rgba(14,15,18,0)"); g.addColorStop(1,"rgba(14,15,18,1)"); ctx.fillStyle=g; ctx.fillRect(0,760,1080,145);
+  g=ctx.createRadialGradient(540,-80,40,540,-80,700); g.addColorStop(0,"rgba(244,122,31,.55)"); g.addColorStop(1,"rgba(244,122,31,0)"); ctx.fillStyle=g; ctx.fillRect(0,0,1080,700);
+  // the make: its logo when the admin added one, otherwise its name
+  if (mlogo){
+    const r=Math.min(380/mlogo.naturalWidth, 104/mlogo.naturalHeight), w=mlogo.naturalWidth*r, h=mlogo.naturalHeight*r;
+    ctx.save(); ctx.shadowColor="rgba(0,0,0,.7)"; ctx.shadowBlur=18; ctx.drawImage(mlogo,540-w/2,20+(104-h)/2,w,h); ctx.restore();
+  } else if (f.brand) spLined(ctx, String(f.brand).toUpperCase(), 88, 44, "#ffffff", 10, SP_OR);
+  // model in chrome; a long model spills its last words onto a ruled line
+  const model = String(f.model||titleOf(L)).trim().toUpperCase(); let title = model, trim = "";
+  ctx.font = F(150); if (ctx.measureText(title).width > 960){ const w = model.split(/\s+/); if (w.length>2){ title = w.slice(0,2).join(" "); trim = w.slice(2).join(" "); } }
+  const tf = spFit(ctx, F, 150, 64, title, 940); spChrome(ctx, title, 548, 250, tf);
+  if (trim) spLined(ctx, trim, 322, 46, "#f2f2f2", 14);
+  const eng = f.engine ? fmt(f.engine)+" "+(f.engine_unit==="ci" ? "ci" : "cc") : "";
+  const sub = [f.year, eng, L.type==="car" ? f.gearbox : ""].filter(Boolean).join("  •  ");
+  if (sub){ ctx.save(); ctx.font=F(38); if ("letterSpacing" in ctx) ctx.letterSpacing="6px"; ctx.textAlign="center"; ctx.fillStyle="#f2f2f2"; ctx.shadowColor="rgba(0,0,0,.85)"; ctx.shadowBlur=10; ctx.fillText(sub, 540, trim?380:322); ctx.restore(); }
+  // mileage and price
+  if (f.mileage !== undefined && f.mileage !== ""){
+    ctx.save(); ctx.fillStyle="rgba(14,15,18,.88)"; ctx.strokeStyle="#5b6068"; ctx.lineWidth=3; spRound(ctx,36,906,430,104,52); ctx.fill(); ctx.stroke(); ctx.restore();
+    spGauge(ctx,108,968,42,SP_OR);
+    const km = fmt(f.mileage)+" "+(f.mileage_unit==="mi"?"mi":"km");
+    ctx.save(); ctx.fillStyle="#fff"; spFit(ctx,F,64,36,km,280); ctx.fillText(km,168,982); ctx.restore();
+  }
+  spBrush(ctx,500,888,548,104,SP_OR);
+  const price = priceStr(f);
+  ctx.save(); ctx.translate(774,972); ctx.transform(1,0,-0.18,1,0,0); ctx.textAlign="center"; ctx.fillStyle="#fff"; ctx.shadowColor="rgba(0,0,0,.45)"; ctx.shadowBlur=8; ctx.shadowOffsetY=4;
+  spFit(ctx,F,86,40,price,500); ctx.fillText(price,0,0); ctx.restore();
+  const tag = [f.condition, f.paint==="Yes" ? "Original paint" : ""].filter(Boolean).join(" · ").toUpperCase();
+  if (tag){ spBrush(ctx,560,1000,420,44,SP_OR2); ctx.save(); ctx.translate(770,1035); ctx.transform(1,0,-0.18,1,0,0); ctx.textAlign="center"; ctx.fillStyle="#111"; if ("letterSpacing" in ctx) ctx.letterSpacing="3px"; spFit(ctx,F,36,22,tag,380); ctx.fillText(tag,0,0); ctx.restore(); }
+  // add-ons (or specs) panel
+  const PX=36, PY=1084, PW=1008, PH=142, list=spList(L);
+  if (list.items.length){
+    let items=list.items.slice(0,8), more=0; if (list.items.length>8){ items=list.items.slice(0,7); more=list.items.length-7; }
+    ctx.save(); ctx.fillStyle="rgba(20,21,25,.92)"; ctx.strokeStyle=SP_OR; ctx.lineWidth=3; spRound(ctx,PX,PY,PW,PH,22); ctx.fill(); ctx.stroke();
+    ctx.font=F(30); if ("letterSpacing" in ctx) ctx.letterSpacing="4px"; const hw=ctx.measureText(list.head).width+60;
+    ctx.fillStyle=SP_INK; spRound(ctx,540-hw/2,PY-22,hw,44,22); ctx.fill(); ctx.stroke();
+    ctx.textAlign="center"; ctx.fillStyle="#fff"; ctx.fillText(list.head,540,PY+11); ctx.restore();
+    ctx.save(); ctx.font=B(24); ctx.fillStyle="#eceae6";
+    items.forEach((t,i)=>{ const x=PX+28+(i%2)*496, y=PY+44+((i/2)|0)*28;
+      spIcon(ctx,spIconFor(t),x+12,y-8,11,SP_OR);
+      let s=t; while (s.length>3 && ctx.measureText(s).width>420) s=s.slice(0,-2); if (s!==t) s=s.trim()+"…"; ctx.fillText(s,x+36,y); });
+    if (more){ ctx.fillStyle=SP_OR2; ctx.font=`700 24px Inter,Arial,sans-serif`; ctx.fillText("+ "+more+" more · scan the code",PX+28+496+36,PY+44+3*28); }
+    ctx.restore();
+  }
+  // footer: where it is · QR to the full ad · how to reach the seller
+  const FY=1240, p=phoneOf(L), showP = p && (ADMIN_PAGE||POST_PAGE) && !(f.show_phone===false);
+  ctx.fillStyle="#1a1b1f"; ctx.fillRect(0,FY,1080,84); ctx.fillStyle=SP_OR; ctx.fillRect(0,FY,1080,4); ctx.fillRect(0,1322,1080,28);
+  ctx.save(); ctx.fillStyle="#111"; ctx.font=`700 20px Inter,Arial,sans-serif`; ctx.textAlign="center";
+  ctx.fillText(baseUrl().replace(/^https?:\/\//,"")+"   ·   scan the code for all photos & details",540,1343); ctx.restore();
+  spPin(ctx,62,FY+40,46,SP_OR);
+  ctx.save(); ctx.fillStyle="#bdbab4"; ctx.font=B(21); ctx.fillText("Location",98,FY+33); ctx.fillStyle="#fff"; spFit(ctx,F,42,26,marketName(marketOf(L)),370); ctx.fillText(marketName(marketOf(L)),98,FY+75); ctx.restore();
+  ctx.fillStyle="#fff"; ctx.fillRect(500,FY+2,80,80); drawQR(canvasPainter(ctx,1), hdLink(id), 500, FY+2, 80);
+  spHandset(ctx,640,FY+42,44,SP_OR);
+  ctx.save(); ctx.fillStyle="#bdbab4"; ctx.font=B(21); ctx.fillText(showP?"Call / WhatsApp":"Contact the seller",676,FY+33);
+  const ct = showP ? p : "On the ad (scan)"; ctx.fillStyle="#fff"; spFit(ctx,F,42,24,ct,380); ctx.fillText(ct,676,FY+75); ctx.restore();
+}
+async function exportShowPoster(L, id){
+  if (!SHOW_TYPES.includes(L.type)) return exportGroupPoster(L, id);
+  await ensureFonts(); try { await document.fonts.load('40px Anton'); } catch(e){}
+  if (!L.photos || !L.photos.length) L.photos = await loadPhotos({id,L});
+  const c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
+  FLYER_IMAGE = true; try { await drawShowPoster(c.getContext("2d"), L, id); } finally { FLYER_IMAGE = false; }
+  const blob = await new Promise(r=>c.toBlob(r,"image/jpeg",0.86));
+  const file = new File([blob], fileBase(L)+"-showcase.jpg", {type:"image/jpeg"});
+  const data = { files:[file], text: shareText(L,id).trim() };
+  if (navigator.canShare && navigator.canShare({files:[file]})){
+    try { await navigator.share(data); return; }
+    catch(e){ if (e && e.name==="AbortError") return; if (e && e.name==="NotAllowedError"){ shareAgainSheet(data); return; } }
+  }
+  await saveFile(file.name, blob, c.toDataURL("image/jpeg",0.86));
 }
