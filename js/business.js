@@ -115,7 +115,7 @@ function openSold(item){
   ensureSellerModals();
   $("#soldTitle").textContent = titleOf(item.L);
   $("#soldCode").value = ""; showMsg("","info",$("#soldMsg"));
-  $("#soldAsk").href = adminHref(`*Please mark as SOLD*\n\n${titleOf(item.L)}\nRef: ${item.id}\n\nI'm the seller${phoneOf(item.L)?" (listed number "+phoneOf(item.L)+")":""}. I lost my seller code.`);
+  $("#soldAsk").href = adminHref(`*Seller request: mark as SOLD or remove*\n\n${titleOf(item.L)}\nListing: ${linkFor(item.id)}\nOpen in admin: ${baseUrl()}/admin.html?review=${safeId(item.id)}\n\nI'm the seller${phoneOf(item.L)?" (listed number "+phoneOf(item.L)+")":""}. I lost my seller code.`);
   $("#soldGo").onclick = async ()=>{
     const code = $("#soldCode").value.replace(/\D/g,"");
     if (code.length<4){ showMsg("Enter your seller code.","err",$("#soldMsg")); return; }
@@ -200,7 +200,7 @@ function openDiscount(item){
       if (data && data.code){
         try{ localStorage.setItem("mm_phone", ph); }catch(e){}
         $("#discCode").textContent=data.code; $("#discPct").textContent=data.pct+"%";
-        $("#discSend").href = adminHref(`*Discount code request*\n\n${titleOf(item.L)}\nPrice: ${priceStr(item.L.f)}\nDiscount: ${data.pct}%\nMy code: *${data.code}*\nMy number: ${ph}\nRef: ${item.id}`);
+        $("#discSend").href = adminHref(`*Discount code request*\n\n${titleOf(item.L)}\nPrice: ${priceStr(item.L.f)}\nDiscount: ${data.pct}%\nMy code: *${data.code}*\nMy number: ${ph}\nListing: ${linkFor(item.id)}`);
         $("#discAsk").hidden=true; $("#discDone").hidden=false; showMsg("","info",$("#discMsg"));
       } else {
         const m={no_discount:"This item has no discount right now.", sold_out:"Sorry, this item is sold out.", too_many:"You already asked for codes for this item today. Use the one you have.", bad_phone:"Check your mobile number.", try_again:"Please try again."}[(data||{}).error] || "Something went wrong.";

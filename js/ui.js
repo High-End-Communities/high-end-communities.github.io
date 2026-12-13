@@ -1050,3 +1050,35 @@ async function exportShowPoster(L, id){
   }
   await saveFile(file.name, blob, c.toDataURL("image/jpeg",0.9));
 }
+
+
+/* ---------- Brands and models that sellers typed as "Other", added to the lists by an admin ----------
+   Kept in the catalog_extras table (public read, admin write). Cached so the pickers have them at once. */
+const EXTRA_DB = {bike:BIKE_DB, car:CAR_DB, watch:WATCH_DB};
+function catKnown(t, brand, model){
+  const DB = EXTRA_DB[t]; if (!DB) return true;
+  const b = Object.keys(DB).find(x=>x.toLowerCase()===String(brand||"").trim().toLowerCase());
+  return !!b && (!model || DB[b].some(m=>m.toLowerCase()===String(model).trim().toLowerCase()));
+}
+function mergeExtras(rows){
+  (rows||[]).forEach(r=>{
+    const DB = EXTRA_DB[r.type]; if (!DB || !r.brand) return;
+    const b = Object.keys(DB).find(x=>x.toLowerCase()===r.brand.toLowerCase()) || r.brand;
+    DB[b] = DB[b] || [];
+    if (r.model && !DB[b].some(m=>m.toLowerCase()===r.model.toLowerCase())) DB[b].push(r.model);
+    if (r.type==="bike" && r.model && r.year_from){ BIKE_YEARS[b] = BIKE_YEARS[b] || {}; BIKE_YEARS[b][r.model] = BIKE_YEARS[b][r.model] || [[r.year_from, r.year_to||null]]; }
+  });
+}
+try { mergeExtras(JSON.parse(localStorage.getItem("he_extras")||"[]")); } catch(e){}
+(async()=>{ try {
+  if (!sb) return;
+  const {data} = await sb.from("catalog_extras").select("type,brand,model,year_from,year_to");
+  if (!data) return; try { localStorage.setItem("he_extras", JSON.stringify(data)); } catch(e){}
+  const before = JSON.stringify([BIKE_DB, CAR_DB, WATCH_DB]); mergeExtras(data);
+  if (before !== JSON.stringify([BIKE_DB, CAR_DB, WATCH_DB])){   // a form already open gets the new entries too
+    const pb = document.getElementById("p_brand");
+    if (pb){ const DB = EXTRA_DB[type]; const have = new Set([...pb.options].map(o=>o.value)); const other = [...pb.options].find(o=>o.value==="__other");
+      Object.keys(DB||{}).sort((a,b)=>a.localeCompare(b)).forEach(b=>{ if (!have.has(b)){ const o=document.createElement("option"); o.value=b; o.textContent=b; pb.insertBefore(o, other||null); } });
+      if (window.syncBikePickers) syncBikePickers(); }
+  }
+} catch(e){} })();
