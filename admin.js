@@ -1080,6 +1080,22 @@ function adminTools(item){
   sel.onchange=upd; upd();
   ask.addEventListener("click",()=>{ if (L.status==="pending") sb.from("listings").update({note:"Changes requested: "+sel.value}).eq("id",item.id).then(()=>{ L.note="Changes requested: "+sel.value; renderAll(); }); });
   const edit=btn("✎ Edit","",()=>startEdit(item));
+  // A brand or model the seller typed under "Other": one tap adds it to everyone's lists
+  if (EXTRA_DB[L.type] && L.f.brand && !catKnown(L.type, L.f.brand, L.f.model)){
+    const what = catKnown(L.type, L.f.brand) ? `${L.f.brand} ${L.f.model}` : `${L.f.brand}${L.f.model?" "+L.f.model:""}`;
+    a.append(btn(`➕ Add "${what}" to the list`,"",async()=>{
+      let yf = null;
+      if (L.type==="bike" && L.f.model){
+        const ans = prompt(`Add ${what} to the motorcycle list.\n\nFirst model year it was made (leave empty to skip the year check):`, L.f.year||"");
+        if (ans===null) return; yf = Number(String(ans).replace(/\D/g,"")) || null;
+      } else if (!confirm(`Add ${what} to the ${LABELS[L.type]||L.type} list for all sellers?`)) return;
+      const {error} = await sb.rpc("admin_catalog_add", {p_type:L.type, p_brand:String(L.f.brand).trim(), p_model:String(L.f.model||"").trim(), p_year_from:yf});
+      if (error){ alert(/catalog/.test(error.message) ? "Run update28.sql in Supabase first." : error.message); return; }
+      mergeExtras([{type:L.type, brand:String(L.f.brand).trim(), model:String(L.f.model||"").trim(), year_from:yf}]);
+      try { localStorage.removeItem("he_extras"); } catch(e){}
+      renderAll();
+    }));
+  }
   if (L.status==="pending"){
     a.append(btn("✓ Approve","ok",()=>setStatus(item,{status:"live", note:null, reviewed:true})), edit, sel, ask,
              btn("✕ Reject","bad",()=>removeItem(item),"Tap again: reject & delete"));
@@ -1145,7 +1161,23 @@ function renderAll(){
     const box=$("#"+k+"List"); box.innerHTML="";
     $("#n"+k[0].toUpperCase()+k.slice(1)).textContent = list.length?(k==="pending"?String(list.length):`(${list.length})`):"";
     if (!list.length){ box.innerHTML=`<div class="empty">${k==="pending"?"All new listings checked 🎉":"Nothing here."}</div>`; continue; }
-    list.forEach(item=>{
+    // Live: one section per type (Motorcycle, Car, Watch…), each keeping the usual order, with a jump bar on top
+    let order = list, heads = null;
+    if (k==="live"){
+      const types = Object.keys(LABELS), byType = {};
+      list.forEach(x=>(byType[x.L.type] = byType[x.L.type] || []).push(x));
+      const keys = Object.keys(byType).sort((a,b)=>(types.indexOf(a)+1||99)-(types.indexOf(b)+1||99));
+      order = keys.flatMap(t=>byType[t]); heads = {};
+      keys.forEach(t=>{ heads[byType[t][0].id] = [t, byType[t].length]; });
+      if (keys.length>1){
+        const bar=document.createElement("div"); bar.className="dlrow"; bar.style.cssText="flex-wrap:wrap;gap:6px;margin:0 0 10px";
+        keys.forEach(t=>{ const c=document.createElement("button"); c.type="button"; c.className="btn ghost small"; c.textContent=`${LABELS[t]||t} (${byType[t].length})`;
+          c.onclick=()=>{ const h=document.getElementById("liveType_"+t); if (h) h.scrollIntoView({behavior:"smooth", block:"start"}); }; bar.appendChild(c); });
+        box.appendChild(bar);
+      }
+    }
+    order.forEach(item=>{
+      if (heads && heads[item.id]){ const [t,n]=heads[item.id]; const h=document.createElement("h3"); h.id="liveType_"+t; h.style.cssText="margin:18px 0 8px;font-size:17px;scroll-margin-top:70px"; h.textContent=`${LABELS[t]||t} · ${n}`; box.appendChild(h); }
       const {card, body, meta} = buildCard(item, item.L.status==="pending"?"pending":"admin");
       if (k==="pending" && item.L.status==="live"){ const nb=document.createElement("div"); nb.className="ribbon pend"; nb.style.background="#1f8a4c"; nb.textContent="NEW · LIVE"; card.prepend(nb); }
       if (k==="pending" && revSelecting){ const lb=document.createElement("label"); lb.className="revpick"; const cb=document.createElement("input"); cb.type="checkbox"; cb.checked=revSel.has(item.id);
