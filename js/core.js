@@ -474,8 +474,8 @@ const WATCH_DB = {
   "Apple":["Watch Ultra","Watch Series","Watch SE"]
 };
 const BIKE_DB = {
-  "Harley-Davidson":["Street Glide","Road Glide","Road King","Electra Glide","Ultra Limited","CVO Street Glide","CVO Road Glide","Fat Boy","Fat Bob","Heritage Classic","Breakout","Low Rider S","Low Rider ST","Street Bob","Softail Standard","Sportster S","Nightster","Iron 883","Forty-Eight","Pan America 1250"],
-  "Honda":["CBR1000RR-R Fireblade","CBR650R","CB650R","CBR500R","CB750 Hornet","CB1000 Hornet","CRF1100L Africa Twin","XL750 Transalp","NX500","NC750X","Gold Wing","Rebel 1100","Rebel 500","X-ADV","Forza 750","PCX 160"],
+  "Harley-Davidson":["Street Glide","Street Glide Special","Road Glide","Road Glide Special","Road Glide Limited","Road King","Road King Special","Electra Glide","Ultra Limited","CVO Street Glide","CVO Road Glide","Fat Boy","Fat Bob","Heritage Classic","Breakout","Low Rider S","Low Rider ST","Street Bob","Softail Standard","Softail Slim","Dyna Wide Glide","V-Rod","Sportster S","Nightster","Iron 883","Iron 1200","Forty-Eight","Sportster 1200 Custom","Street 750","Pan America 1250"],
+  "Honda":["CBR1000RR-R Fireblade","CBR1000RR Fireblade","CBR650R","CB650R","CBR500R","CB750 Hornet","CB1000 Hornet","CRF1100L Africa Twin","CRF1000L Africa Twin","XL750 Transalp","NX500","NC750X","Gold Wing","Rebel 1100","Rebel 500","X-ADV","Forza 750","PCX 160"],
   "Yamaha":["YZF-R1","YZF-R7","YZF-R3","MT-10","MT-09","MT-07","MT-03","Tracer 9 GT","Ténéré 700","XSR900","XSR700","TMAX 560","XMAX 300","NMAX 155"],
   "Kawasaki":["Ninja ZX-10R","Ninja ZX-6R","Ninja H2","Ninja 650","Ninja 500","Z H2","Z900","Z900RS","Z650","Versys 1000","Versys 650","Vulcan S","KLR 650"],
   "Suzuki":["Hayabusa","GSX-R1000R","GSX-R750","GSX-S1000","GSX-8S","GSX-8R","V-Strom 1050","V-Strom 800DE","V-Strom 650","SV650","Burgman 400"],
@@ -483,7 +483,7 @@ const BIKE_DB = {
   "Ducati":["Panigale V4","Panigale V2","Streetfighter V4","Streetfighter V2","Monster","Multistrada V4","Multistrada V2","DesertX","Diavel V4","XDiavel","Hypermotard 950","SuperSport 950","Scrambler Icon"],
   "KTM":["1390 Super Duke R","1290 Super Duke R","990 Duke","890 Duke","390 Duke","1290 Super Adventure","890 Adventure","390 Adventure","690 SMC R","RC 390"],
   "Triumph":["Bonneville T120","Bonneville T100","Speed Twin 1200","Thruxton RS","Scrambler 1200","Street Triple 765","Speed Triple 1200","Trident 660","Tiger 900","Tiger 1200","Rocket 3","Speed 400","Scrambler 400 X"],
-  "Indian":["Chief","Chief Dark Horse","Chieftain","Roadmaster","Springfield","Challenger","Pursuit","Scout","Scout Bobber","FTR"],
+  "Indian":["Chief","Chief Dark Horse","Super Chief","Chieftain","Roadmaster","Springfield","Challenger","Pursuit","Scout","Scout Bobber","Scout Sixty","FTR"],
   "Royal Enfield":["Classic 350","Bullet 350","Meteor 350","Hunter 350","Himalayan 450","Interceptor 650","Continental GT 650","Super Meteor 650","Shotgun 650"],
   "Aprilia":["RSV4","Tuono V4","RS 660","Tuono 660","Tuareg 660"],
   "MV Agusta":["Brutale","Dragster","F3","Turismo Veloce"],
@@ -491,6 +491,37 @@ const BIKE_DB = {
   "CFMoto":["800MT","700CL-X","450SR","450MT"],
   "Vespa":["GTS 300","Primavera","Sprint"]
 };
+// Model years each model was sold (first, last; null = still made). A gap is a second range.
+// The model list then shows only models made in the year the seller picked, and a model/year
+// that never existed is refused. Brands not listed here are not checked.
+const BIKE_YEARS = {
+  "Harley-Davidson": {
+    "Street Glide":[[2006,null]], "Street Glide Special":[[2014,null]],
+    "Road Glide":[[1998,2013],[2015,null]], "Road Glide Special":[[2015,null]], "Road Glide Limited":[[2020,null]],
+    "Road King":[[1994,null]], "Road King Special":[[2017,null]], "Electra Glide":[[1965,null]], "Ultra Limited":[[2010,null]],
+    "CVO Street Glide":[[2010,null]], "CVO Road Glide":[[2011,null]],
+    "Fat Boy":[[1990,null]], "Fat Bob":[[2008,null]], "Heritage Classic":[[1986,null]], "Breakout":[[2013,2020],[2023,null]],
+    "Low Rider S":[[2016,2017],[2020,null]], "Low Rider ST":[[2022,null]], "Street Bob":[[2006,null]],
+    "Softail Standard":[[1984,2007],[2020,null]], "Softail Slim":[[2012,2021]], "Dyna Wide Glide":[[1993,2017]], "V-Rod":[[2002,2017]],
+    "Sportster S":[[2021,null]], "Nightster":[[2007,2012],[2022,null]], "Iron 883":[[2009,2022]], "Iron 1200":[[2018,2020]],
+    "Forty-Eight":[[2010,2022]], "Sportster 1200 Custom":[[1996,2020]], "Street 750":[[2014,2020]], "Pan America 1250":[[2021,null]]
+  },
+  "Honda": {
+    "CBR1000RR-R Fireblade":[[2020,null]], "CBR1000RR Fireblade":[[2004,2019]], "CBR650R":[[2019,null]], "CB650R":[[2019,null]],
+    "CBR500R":[[2013,null]], "CB750 Hornet":[[2023,null]], "CB1000 Hornet":[[2025,null]],
+    "CRF1100L Africa Twin":[[2020,null]], "CRF1000L Africa Twin":[[2016,2019]], "XL750 Transalp":[[2023,null]], "NX500":[[2024,null]],
+    "NC750X":[[2014,null]], "Gold Wing":[[1975,null]], "Rebel 1100":[[2021,null]], "Rebel 500":[[2017,null]],
+    "X-ADV":[[2017,null]], "Forza 750":[[2021,null]], "PCX 160":[[2021,null]]
+  },
+  "Indian": {
+    "Chief":[[1999,2003],[2009,null]], "Chief Dark Horse":[[2016,null]], "Super Chief":[[2022,null]], "Chieftain":[[2014,null]],
+    "Roadmaster":[[2015,null]], "Springfield":[[2016,null]], "Challenger":[[2020,null]], "Pursuit":[[2022,null]],
+    "Scout":[[2015,null]], "Scout Bobber":[[2018,null]], "Scout Sixty":[[2016,2024]], "FTR":[[2019,null]]
+  }
+};
+function modelYears(brand, model){ const b = BIKE_YEARS[brand]; return b ? (b[model] || null) : null; }
+function madeIn(brand, model, y){ const r = modelYears(brand, model); if (!r || !y) return true; return r.some(([a,b]) => y>=a && y<=(b||thisYear+1)); }
+function yearsText(r){ return r.map(([a,b]) => b ? (a===b ? a : `${a}–${b}`) : `${a} on`).join(", "); }
 const BAG_BRANDS = ["Hermès","Chanel","Louis Vuitton","Dior","Gucci","Prada","Saint Laurent","Fendi","Bottega Veneta","Celine","Balenciaga","Givenchy","Valentino","Loewe","Burberry","Goyard","Miu Miu","Versace","Dolce & Gabbana","Chloé","Cartier","Tiffany & Co.","Van Cleef & Arpels","Bulgari","Michael Kors","Coach","Tory Burch"];
 const UNITS = {mileage:" km", size:" mm", length:" ft", hours:" h", height:" cm", age:" yrs", area:" m²"};
 
@@ -819,6 +850,8 @@ function collect(){
     }
     if (v!=="" && v!=null) data[f.k] = v;
   }
+  if (type==="bike" && data.brand && data.model && data.year && !madeIn(data.brand, data.model, data.year))
+    fail("year", `The ${data.brand} ${data.model} wasn't made in ${data.year} (made ${yearsText(modelYears(data.brand, data.model))}). Check the year or the model.`);
   const sp = $("#showPhone"); if (sp && sp.checked) data.show_phone = true;
   data._lang = window.HE_LANG || "en";   // the language it was posted in: admin messages use it   // the seller allows their number on the flyer image the admin shares
   const tw = $("#termsWrap");

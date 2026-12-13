@@ -199,9 +199,14 @@ function setupBikePickers(DB){ DB = DB || DB;
   const wb=sb.parentElement, wm=sm.parentElement;
   if (wb && wm && wb!==wm && (wm.compareDocumentPosition(wb) & Node.DOCUMENT_POSITION_FOLLOWING)) wm.before(wb);
   const keyOf=v=>Object.keys(DB).find(b=>b.toLowerCase()===String(v||"").trim().toLowerCase());
+  // Motorcycles: the year comes before the model, and the model list keeps only models made that year
+  const yr = DB===BIKE_DB ? $("#f_year") : null;
+  const yearNow = ()=>{ const n = Number(String(yr ? yr.value : "").replace(/[^\d]/g,"")); return n>=1900 && n<=thisYear+1 ? n : 0; };
+  if (yr){ const wy = yr.closest(".field"), wmd = md.closest(".field"); if (wy && wmd && wy!==wmd) wmd.before(wy); }
   const fillModels=()=>{
-    const key=keyOf(br.value); sm.innerHTML=""; const f=document.createElement("option"); f.value=""; f.textContent= key ? `Choose the ${key} model…` : "Choose the brand first"; sm.appendChild(f);
-    (key?DB[key]:[]).forEach(m=>{ const o=document.createElement("option"); o.value=m; o.textContent=m; sm.appendChild(o); });
+    const key=keyOf(br.value), y=yearNow(), checked = key && y && BIKE_YEARS[key];
+    sm.innerHTML=""; const f=document.createElement("option"); f.value=""; f.textContent= key ? `Choose the ${key} model${checked?" ("+y+")":""}…` : "Choose the brand first"; sm.appendChild(f);
+    (key?DB[key]:[]).filter(m=>!checked || madeIn(key,m,y)).forEach(m=>{ const o=document.createElement("option"); o.value=m; o.textContent=m; sm.appendChild(o); });
     const om=document.createElement("option"); om.value=OTHER; om.textContent="Other model (type it)"; sm.appendChild(om);
     sm.disabled = !key && !br.value;
   };
@@ -227,6 +232,16 @@ function setupBikePickers(DB){ DB = DB || DB;
     md.dispatchEvent(new Event("input",{bubbles:true}));
   });
   br.addEventListener("input", ()=>{ if (sb.value===OTHER) fillModels(); });
+  if (yr){
+    const onYear = ()=>{
+      const key=keyOf(br.value), y=yearNow(), was=md.value, h=$("#h_model");
+      if (key && was && sm.value!==OTHER && y && !madeIn(key, was, y)){
+        md.value=""; if (h) h.textContent = `The ${key} ${was} wasn't made in ${y} (made ${yearsText(modelYears(key, was))}). Choose the model again.`;
+      } else if (h && /wasn't made in/.test(h.textContent)) h.textContent = "";
+      const keep = sm.value===OTHER; fillModels(); if (keep) sm.value=OTHER; else sm.value = md.value || "";
+    };
+    yr.addEventListener("input", onYear); yr.addEventListener("change", onYear);
+  }
   syncBikePickers();
 }
 
