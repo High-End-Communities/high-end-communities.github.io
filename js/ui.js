@@ -962,8 +962,18 @@ function spHandset(ctx,cx,cy,s,col){ ctx.save(); ctx.translate(cx,cy); ctx.rotat
   const rr=(x,y,w,h,r)=>{ ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x,y,w,h,r); else ctx.rect(x,y,w,h); ctx.fill(); };
   rr(-s*0.18,-s*0.75,s*0.36,s*1.5,s*0.18); rr(-s*0.18,-s*0.75,s*0.6,s*0.36,s*0.16); rr(-s*0.18,s*0.39,s*0.6,s*0.36,s*0.16); ctx.restore(); }
 function spRound(ctx,x,y,w,h,r){ ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x,y,w,h,r); else ctx.rect(x,y,w,h); }
+// social posts keep only short, factual add-ons: no phone numbers, prices, greetings, sales talk or emojis
+const SOCIAL_FLUFF = /(بسم الله|ما ?شا+ء? الله|الحمد|للبيع|معروض|نادر|ممتاز|زيرو|وحش|السعر|سعر|للتواصل|تواصل|واتس|اتصال|معاينة|تفاوض|مصاريف|جاهز|سخاء|for sale|rare|mint|beast|price|negotiable|call|whatsapp|contact|dm|inbox)/i;
+const SOCIAL_DUP = /^(الموديل|موديل|العداد|عداد|المرور|الرخصة|حالة الرخصة|بيانات|المواصفات|التعديلات|model|mileage|km|license|specs)/i;   // already in the specs, or a heading
+function socialAddons(list){
+  return list.map(s=>s.replace(/[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D]/gu,"").replace(/\s*\([^)]*\)/g,"")
+      .replace(/\s*(و?نظافة فائقة|و?لمعة مميزة|بحالة الزيرو|مميز[ةه]?)\s*/g," ").replace(/[.:،,\s]+$/,"").replace(/\s+/g," ").trim())
+    .filter(s=>s.length>1 && s.length<=40 && !/\d{7,}/.test(s.replace(/[\s\-.]/g,"")) && !SOCIAL_FLUFF.test(s) && !SOCIAL_DUP.test(s));
+}
+function addonParts(t){ return String(t||"").split(/\n|,(?!\d)|،|•|;|\s[-–]\s/).map(s=>s.replace(/^[\s\-*–]+/,"").trim()).filter(s=>s.length>1); }
 function spList(L){   // add-ons the seller typed, one per line/comma; without any, the main specs
-  const a = String(L.f.addons||"").split(/\n|,|،|•|;|\s[-–]\s/).map(s=>s.replace(/^[\s\-*–]+/,"").trim()).filter(s=>s.length>1);
+  let a = String(L.f.addons||"").split(/\n|,|،|•|;|\s[-–]\s/).map(s=>s.replace(/^[\s\-*–]+/,"").trim()).filter(s=>s.length>1);
+  if (SOCIAL_POST) a = socialAddons(addonParts(L.f.addons));
   if (a.length) return {head:"ADD-ONS & FEATURES", items:a};
   return {head:"SPECS", items: rows(L).filter(([k])=>!/^(brand|model year|mileage|condition|engine size|original paint|transmission)$/i.test(k)).map(([k,v])=>k+": "+v)};
 }
