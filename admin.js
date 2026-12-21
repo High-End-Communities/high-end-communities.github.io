@@ -1097,14 +1097,15 @@ function adminTools(item){
     }));
   }
   if (L.status==="pending"){
-    a.append(btn("✓ Approve","ok",()=>setStatus(item,{status:"live", note:null, reviewed:true})), edit, sel, ask,
+    a.append(btn("✓ Approve","ok",()=>setStatus(item,{status:"live", note:null, reviewed:true})),
+             btn("📣 Approve + post to IG & FB","ok",()=>socialReview(item,true)), edit, sel, ask,
              btn("✕ Reject","bad",()=>removeItem(item),"Tap again: reject & delete"));
   } else if (L.status==="live" && !L.reviewed){
-    a.append(btn("✓ Looks good","ok",()=>setStatus(item,{reviewed:true})), edit, sel, ask,
+    a.append(btn("✓ Looks good","ok",()=>setStatus(item,{reviewed:true})), socialBtn(item), edit, sel, ask,
              btn("⏸ Hide for changes","",()=>setStatus(item,{status:"pending", note:"Hidden for changes: "+sel.value})),
              btn("✕ Reject","bad",()=>removeItem(item),"Tap again: reject & delete"));
   } else if (L.status==="live"){
-    a.append(btn("🏷️ Mark sold","",()=>setStatus(item,{status:"sold", sold_at:new Date().toISOString()})), edit, sel, ask,
+    a.append(btn("🏷️ Mark sold","",()=>setStatus(item,{status:"sold", sold_at:new Date().toISOString()})), socialBtn(item), edit, sel, ask,
              btn("⏸ Hide","",()=>setStatus(item,{status:"pending", note:"Hidden for changes: "+sel.value})),
              btn("🗑 Delete","bad",()=>removeItem(item),"Tap again: delete"));
   } else {
@@ -1796,5 +1797,75 @@ if ($("#lgSave")){
     const {error} = await sb.rpc("admin_make_logo_save", {p_make:make, p_aliases:aliases, p_logo:logo});
     if (error) { showMsg(error.message, "err", $("#lgMsg")); return; }
     showMsg("Saved " + make + ".", "ok", $("#lgMsg")); $("#lgFile").value = ""; $("#lgPick").value = ""; $("#lgMake").value = ""; $("#lgMake").hidden = true; $("#lgAlias").value = ""; _MAKE_LOGOS = null; loadLogos();
+  };
+}
+
+
+/* ---------- Instagram + Facebook: review the poster, price and caption, then post (Edge Function "social-post") ---------- */
+const SOCIAL_URL = SUPABASE_URL + "/functions/v1/social-post";
+const SOCIAL_TAGS = {bike:"#motorcycle #bikersofegypt #motorcycleforsale", car:"#carsforsale #egyptcars #luxurycars", watch:"#watches #luxurywatch #watchforsale",
+  gear:"#motorcyclegear #ridinggear", acc:"#motorcycleparts #motorcycleaccessories", boat:"#yacht #marine #boatforsale", equine:"#horses #equestrian",
+  dune:"#buggy #atv #desert", art:"#art #modernart", estate:"#realestate #egypt", bag:"#luxury #boutique"};
+function socialBtn(item){
+  const s=(item.L.f||{}).social;
+  return btn(s ? "📣 Posted ✓ · post again" : "📣 Post to IG & FB", s ? "" : "ok", ()=>socialReview(item,false));
+}
+function socialCaption(L,id){
+  let t = `${titleOf(L)}\n${priceStr(L.f)}\n\n`;
+  for (const [k,v] of rows(L)) t += `${k}: ${v}\n`;
+  t += `\nAll photos & details, and to contact the seller: ${linkFor(id)}\n(link in bio · highendcommunities.com)\n\n`;
+  t += `#highendcommunities #highend #egypt ${SOCIAL_TAGS[L.type]||""}\n\n${DISCLAIMER}`;
+  return t.replace(/\n{3,}/g,"\n\n").slice(0,2200);
+}
+async function socialPoster(L,id){
+  await ensureFonts(); if (!L.photos || !L.photos.length) L.photos = await loadPhotos({id,L});
+  const X = 2, c = document.createElement("canvas"); c.width = 1080*X; c.height = 1350*X;   // 2160 × 2700 (4:5): Instagram's tallest feed size
+  SOCIAL_POST = true; FLYER_IMAGE = true;
+  try {
+    if (SHOW_TYPES.includes(L.type)){ const ctx=c.getContext("2d"); ctx.imageSmoothingQuality="high"; ctx.scale(X,X); SP_S=X; await drawShowPoster(ctx,L,id); }
+    else { const k = 1080*X/GW; await drawGroupPoster(canvasPainter(c.getContext("2d"),k), L, id, k); }
+  } finally { SOCIAL_POST = false; FLYER_IMAGE = false; SP_S = 1; }
+  return c.toDataURL("image/jpeg", 0.88);
+}
+async function socialReview(item, approve){
+  const L=item.L, id=item.id;
+  document.getElementById("socialBox")?.remove();
+  const box=document.createElement("div"); box.id="socialBox";
+  box.style.cssText="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px";
+  const card=document.createElement("div");
+  card.style.cssText="background:#fff;color:#111;border-radius:12px;max-width:520px;width:100%;max-height:94vh;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px";
+  const h=document.createElement("b"); h.textContent = (approve?"Approve and post: ":"Post: ") + titleOf(L);
+  const img=document.createElement("img"); img.alt="Poster"; img.style.cssText="width:100%;border-radius:8px;background:#eee;min-height:120px";
+  const price=document.createElement("div"); price.innerHTML="Price on the poster: <b></b>"; price.querySelector("b").textContent=priceStr(L.f);
+  const cap=document.createElement("textarea"); cap.rows=10; cap.value=socialCaption(L,id); cap.style.cssText="width:100%;font:inherit;font-size:14px";
+  const pick=document.createElement("div");
+  pick.innerHTML='<label><input type="checkbox" id="spIG" checked> Instagram</label> &nbsp; <label><input type="checkbox" id="spFB" checked> Facebook</label>';
+  const msg=document.createElement("div"); msg.style.cssText="font-size:14px";
+  const go=document.createElement("button"); go.type="button"; go.className="ok"; go.textContent=approve?"Approve + post now":"Post now"; go.disabled=true;
+  const no=document.createElement("button"); no.type="button"; no.textContent="Cancel"; no.onclick=()=>box.remove();
+  const row=document.createElement("div"); row.style.cssText="display:flex;gap:8px;justify-content:flex-end"; row.append(no,go);
+  card.append(h,img,price,cap,pick,msg,row); box.append(card); document.body.append(box);
+  msg.textContent="Drawing the poster…";
+  let jpeg;
+  try { jpeg = await socialPoster(L,id); img.src=jpeg; msg.textContent="Check the poster, price and caption, then post. No phone numbers are shown on social posts."; go.disabled=false; }
+  catch(e){ msg.textContent="Could not draw the poster: "+(e&&e.message||e); return; }
+  go.onclick = async ()=>{
+    const to=[]; if (card.querySelector("#spIG").checked) to.push("instagram"); if (card.querySelector("#spFB").checked) to.push("facebook");
+    if (!to.length){ msg.textContent="Tick Instagram, Facebook or both."; return; }
+    go.disabled=true; no.disabled=true; msg.textContent="Posting… (about 20 seconds)";
+    try {
+      if (approve && L.status!=="live") await setStatus(item,{status:"live", note:null, reviewed:true});
+      const {data:{session}} = await sb.auth.getSession();
+      const r = await fetch(SOCIAL_URL, {method:"POST", headers:{"content-type":"application/json", apikey:SUPABASE_ANON_KEY, authorization:"Bearer "+(session?session.access_token:SUPABASE_ANON_KEY)},
+        body: JSON.stringify({id, caption:cap.value, image:jpeg, to})});
+      const j = await r.json().catch(()=>({}));
+      if (!r.ok) throw new Error(j.error || ("error "+r.status));
+      const lines=[];
+      if (j.result.instagram) lines.push("Instagram: posted ✓"); if (j.errors && j.errors.instagram) lines.push("Instagram: "+j.errors.instagram);
+      if (j.result.facebook) lines.push("Facebook: posted ✓"); if (j.errors && j.errors.facebook) lines.push("Facebook: "+j.errors.facebook);
+      msg.textContent=lines.join(" · ");
+      if (j.result.instagram || j.result.facebook){ L.f.social={...(L.f.social||{}), at:new Date().toISOString()}; renderAll(); }
+      no.disabled=false; no.textContent="Close";
+    } catch(e){ msg.textContent="Not posted: "+(e&&e.message||e); go.disabled=false; no.disabled=false; }
   };
 }
