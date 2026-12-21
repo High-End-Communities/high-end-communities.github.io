@@ -42,7 +42,8 @@ let FLYER_HD = false;
 const POST_PAGE = /post\.html$/.test(location.pathname);
 // the seller's number goes on a flyer only when they ticked "show my number":
 // on admin's group-share image, and on the uploader's own HD image / HD PDF right after posting
-function flyerPhone(L){ const p=phoneOf(L); if (!(L && L.f && L.f.show_phone && p)) return "";
+let SOCIAL_POST = false;   // true while a poster is drawn for Instagram/Facebook: no phone numbers on public social posts
+function flyerPhone(L){ if (SOCIAL_POST) return ""; const p=phoneOf(L); if (!(L && L.f && L.f.show_phone && p)) return "";
   return ((FLYER_IMAGE && ADMIN_PAGE) || (FLYER_HD && POST_PAGE)) ? p : ""; }
 function contactBarText(L){ const p=flyerPhone(L); return p ? "Call / WhatsApp   "+p : "Contact the seller: "+baseUrl().replace(/^https?:\/\//,""); }
 function contactBarLink(L,id){ const p=flyerPhone(L); return p ? "https://wa.me/"+waNum(p) : linkFor(id); }

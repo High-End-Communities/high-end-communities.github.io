@@ -833,7 +833,7 @@ async function coverPhoto(im, w, h, k){
 }
 // the poster goes to a WhatsApp group, so it carries the seller's number (made only from the admin and seller pages; a seller who unticked "show my number" keeps it hidden)
 function groupContact(L){ const p = phoneOf(L);
-  return (p && (ADMIN_PAGE || POST_PAGE) && !(L.f && L.f.show_phone === false)) ? "Call / WhatsApp   "+p : contactBarText(L); }
+  return (p && !SOCIAL_POST && (ADMIN_PAGE || POST_PAGE) && !(L.f && L.f.show_phone === false)) ? "Call / WhatsApp   "+p : contactBarText(L); }
 async function drawGroupPoster(P, L, id, k){
   const logo = await loadSrc(logoFor(L.type));
   const ph = await loadPhotoImgs(L.photos, 1), n = (L.photos||[]).filter(isPhoto).length;
@@ -1023,7 +1023,7 @@ async function drawShowPoster(ctx, L, id){
     ctx.restore();
   }
   // footer: where it is · QR to the full ad · how to reach the seller
-  const FY=1240, p=phoneOf(L), showP = p && (ADMIN_PAGE||POST_PAGE) && !(f.show_phone===false);
+  const FY=1240, p=phoneOf(L), showP = p && !SOCIAL_POST && (ADMIN_PAGE||POST_PAGE) && !(f.show_phone===false);
   ctx.fillStyle="#1a1b1f"; ctx.fillRect(0,FY,1080,84); ctx.fillStyle=SP_OR; ctx.fillRect(0,FY,1080,4); ctx.fillRect(0,1322,1080,28);
   ctx.save(); ctx.fillStyle="#111"; ctx.font=`700 20px Inter,Arial,sans-serif`; ctx.textAlign="center";
   ctx.fillText(baseUrl().replace(/^https?:\/\//,"")+"   ·   scan the code for all photos & details",540,1343); ctx.restore();
