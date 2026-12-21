@@ -1807,8 +1807,12 @@ const SOCIAL_TAGS = {bike:"#motorcycle #bikersofegypt #motorcycleforsale", car:"
   gear:"#motorcyclegear #ridinggear", acc:"#motorcycleparts #motorcycleaccessories", boat:"#yacht #marine #boatforsale", equine:"#horses #equestrian",
   dune:"#buggy #atv #desert", art:"#art #modernart", estate:"#realestate #egypt", bag:"#luxury #boutique"};
 function socialBtn(item){
-  const s=(item.L.f||{}).social;
-  return btn(s ? "📣 Posted ✓ · post again" : "📣 Post to IG & FB", s ? "" : "ok", ()=>socialReview(item,false));
+  const f=item.L.f||{}, s=f.social, q=f.social_queue;
+  const label = s ? "📣 Posted ✓ · post again"
+    : q && q.held ? "⚠ Surface held: "+q.held.join("; ").slice(0,90)
+    : q ? "⏳ Waiting for Surface review"
+    : "📣 Post to IG & FB";
+  return btn(label, s||q ? "" : "ok", ()=>socialReview(item,false));
 }
 // Short and factual: title, price, key specs, a few clean extras, the link. No seller free text, phone numbers or sales talk.
 function socialCaption(L,id){
@@ -1846,18 +1850,35 @@ async function socialReview(item, approve){
   const pick=document.createElement("div");
   pick.innerHTML='<label><input type="checkbox" id="spIG" checked> Instagram</label> &nbsp; <label><input type="checkbox" id="spFB" checked> Facebook</label>';
   const msg=document.createElement("div"); msg.style.cssText="font-size:14px";
-  const go=document.createElement("button"); go.type="button"; go.className="ok"; go.textContent=approve?"Approve + post now":"Post now"; go.disabled=true;
+  const go=document.createElement("button"); go.type="button"; go.className="ok"; go.textContent=approve?"Approve + send to Surface":"Send to Surface review"; go.disabled=true;
+  const now=document.createElement("button"); now.type="button"; now.textContent="Post now (skip review)"; now.disabled=true;
   const no=document.createElement("button"); no.type="button"; no.textContent="Cancel"; no.onclick=()=>box.remove();
-  const row=document.createElement("div"); row.style.cssText="display:flex;gap:8px;justify-content:flex-end"; row.append(no,go);
+  const row=document.createElement("div"); row.style.cssText="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"; row.append(no,now,go);
   card.append(h,img,price,cap,pick,msg,row); box.append(card); document.body.append(box);
   msg.textContent="Drawing the poster…";
   let jpeg;
-  try { jpeg = await socialPoster(L,id); img.src=jpeg; msg.textContent="Check the poster, price and caption, then post. No phone numbers are shown on social posts."; go.disabled=false; }
+  try { jpeg = await socialPoster(L,id); img.src=jpeg; msg.textContent="Check that the photo matches the listing. The Surface then checks price, mileage, year and wording, and posts if all match."; go.disabled=false; now.disabled=false; }
   catch(e){ msg.textContent="Could not draw the poster: "+(e&&e.message||e); return; }
+  const q=(L.f||{}).social_queue; if (q && q.held) msg.textContent="Held last time: "+q.held.join("; ")+". Fix the listing, then send again.";
   go.onclick = async ()=>{
+    go.disabled=true; now.disabled=true; no.disabled=true; msg.textContent="Sending to the Surface…";
+    try {
+      if (approve && L.status!=="live") await setStatus(item,{status:"live", note:null, reviewed:true});
+      const {data:{session}} = await sb.auth.getSession();
+      const r = await fetch(SOCIAL_URL, {method:"POST", headers:{"content-type":"application/json", apikey:SUPABASE_ANON_KEY, authorization:"Bearer "+(session?session.access_token:SUPABASE_ANON_KEY)},
+        body: JSON.stringify({action:"stage", id, caption:cap.value, image:jpeg})});
+      const j = await r.json().catch(()=>({}));
+      if (!r.ok) throw new Error(j.error || ("error "+r.status));
+      L.f.social_queue={image:"", caption:cap.value, at:new Date().toISOString()}; renderAll();
+      msg.textContent = (j.problems && j.problems.length) ? "Sent, but the Surface will hold it: "+j.problems.join("; ")+". Fix the listing and send again."
+        : "Sent. The Surface checks it within 15 minutes and posts it to Instagram and Facebook.";
+      no.disabled=false; no.textContent="Close";
+    } catch(e){ msg.textContent="Not sent: "+(e&&e.message||e); go.disabled=false; now.disabled=false; no.disabled=false; }
+  };
+  now.onclick = async ()=>{
     const to=[]; if (card.querySelector("#spIG").checked) to.push("instagram"); if (card.querySelector("#spFB").checked) to.push("facebook");
     if (!to.length){ msg.textContent="Tick Instagram, Facebook or both."; return; }
-    go.disabled=true; no.disabled=true; msg.textContent="Posting… (about 20 seconds)";
+    go.disabled=true; now.disabled=true; no.disabled=true; msg.textContent="Posting… (about 20 seconds)";
     try {
       if (approve && L.status!=="live") await setStatus(item,{status:"live", note:null, reviewed:true});
       const {data:{session}} = await sb.auth.getSession();
@@ -1871,6 +1892,6 @@ async function socialReview(item, approve){
       msg.textContent=lines.join(" · ");
       if (j.result.instagram || j.result.facebook){ L.f.social={...(L.f.social||{}), at:new Date().toISOString()}; renderAll(); }
       no.disabled=false; no.textContent="Close";
-    } catch(e){ msg.textContent="Not posted: "+(e&&e.message||e); go.disabled=false; no.disabled=false; }
+    } catch(e){ msg.textContent="Not posted: "+(e&&e.message||e); go.disabled=false; now.disabled=false; no.disabled=false; }
   };
 }
