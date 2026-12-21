@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>try{var l=new URLSearchParams(location.search).get("lang")||localStorage.getItem("he_lang");if(l==="ar"){document.documentElement.lang="ar";document.documentElement.dir="rtl"}}catch(e){}</script>
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' https://uaaprhjjnjsimeebnslr.supabase.co wss://uaaprhjjnjsimeebnslr.supabase.co https://open.er-api.com https://get.geojs.io https://cdn.jsdelivr.net; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<title>High End poster</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#f8f3e8">
+<meta name="color-scheme" content="light only">
+<meta name="darkreader-lock">
+<link rel="icon" href="favicon.ico">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="High End">
+<meta name="description" content="Buy and sell motorcycles, watches, cars, horses, boats, jet skis, art and real estate — new and used.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="High End Communities">
+<meta property="og:title" content="High End Communities — Listing">
+<meta property="og:description" content="Motorcycles • Watches • Cars • Equine • Marine &amp; jet skis • Modern &amp; art • Real estate. New and used, with photos, prices and seller numbers.">
+<meta property="og:url" content="https://highendcommunities.com/item.html">
+<meta property="og:image" content="https://highendcommunities.com/logo.jpeg">
+<meta property="og:image:secure_url" content="https://highendcommunities.com/logo.jpeg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500;6..96,600&family=Jost:wght@300;400;500;600&family=Roboto+Slab:wght@600;700;800&family=Inter:wght@400;500;600&family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="common.css?v=982db4a7">
+</head>
+<body>
+<p>This page draws a listing's social poster for the High End Surface agent.</p>
+<textarea id="out" readonly style="width:100%;height:4em"></textarea>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
+<script src="config.js"></script>
+<script src="js/core.js?v=e46af91e"></script>
+<script src="js/export.js?v=ce5501c4"></script>
+<script src="js/data.js?v=6dc344b1"></script>
+<script src="js/business.js?v=e000e20a"></script>
+<script src="js/ui.js?v=aec41e37"></script>
+<script>
+// poster.html?id=<listing id> : draws the Instagram/Facebook poster (no phone numbers) and caption,
+// then writes {id, caption, image, photo} into #out and sets the title to POSTER-READY (or POSTER-ERROR).
+(async () => {
+  const out = document.getElementById("out");
+  const done = (o, ok) => { out.value = JSON.stringify(o); document.title = ok ? "POSTER-READY" : "POSTER-ERROR"; };
+  try {
+    const ID = (new URLSearchParams(location.search).get("id") || "").trim();
+    if (!safeId(ID)) return done({error: "bad id"});
+    const {data, error} = await sb.from("listings").select(LIST_COLS + ",photos").eq("id", ID).eq("status", "live").maybeSingle();
+    if (error || !data) return done({error: "listing not found or not live"});
+    const item = rowToItem(data), L = item.L;
+    L.photos = await loadPhotos(item);
+    const [im] = await loadPhotoImgs(L.photos, 1);
+    const photo = im ? {w: im.naturalWidth, h: im.naturalHeight} : null;
+    const image = await socialPoster(L, ID);
+    done({id: ID, caption: socialCaption(L, ID), image, photo}, true);
+  } catch (e) { done({error: String(e && e.message || e)}); }
+})();
+</script>
+</body>
+</html>
