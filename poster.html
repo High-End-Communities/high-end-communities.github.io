@@ -43,13 +43,13 @@
 <script src="js/export.js?v=ce5501c4"></script>
 <script src="js/data.js?v=6dc344b1"></script>
 <script src="js/business.js?v=e000e20a"></script>
-<script src="js/ui.js?v=aec41e37"></script>
+<script src="js/ui.js?v=54c41408"></script>
 <script>
 // poster.html?id=<listing id> : draws the Instagram/Facebook poster (no phone numbers) and caption,
 // then writes {id, caption, image, photo} into #out and sets the title to POSTER-READY (or POSTER-ERROR).
 (async () => {
   const out = document.getElementById("out");
-  const done = (o, ok) => { out.value = JSON.stringify(o); document.title = ok ? "POSTER-READY" : "POSTER-ERROR"; };
+  const done = (o, ok) => { out.textContent = JSON.stringify(o); document.title = ok ? "POSTER-READY" : "POSTER-ERROR"; };   // textContent so a headless --dump-dom shows it
   try {
     const ID = (new URLSearchParams(location.search).get("id") || "").trim();
     if (!safeId(ID)) return done({error: "bad id"});
@@ -59,7 +59,7 @@
     L.photos = await loadPhotos(item);
     const [im] = await loadPhotoImgs(L.photos, 1);
     const photo = im ? {w: im.naturalWidth, h: im.naturalHeight} : null;
-    const image = await socialPoster(L, ID);
+    const image = await socialPoster(L, ID, 1.5, 0.85);   // 1620 x 2025, light enough for the Surface to pass on
     done({id: ID, caption: socialCaption(L, ID), image, photo}, true);
   } catch (e) { done({error: String(e && e.message || e)}); }
 })();
