@@ -1810,11 +1810,16 @@ function socialBtn(item){
   const s=(item.L.f||{}).social;
   return btn(s ? "📣 Posted ✓ · post again" : "📣 Post to IG & FB", s ? "" : "ok", ()=>socialReview(item,false));
 }
+// Short and factual: title, price, key specs, a few clean extras, the link. No seller free text, phone numbers or sales talk.
 function socialCaption(L,id){
-  let t = `${titleOf(L)}\n${priceStr(L.f)}\n\n`;
-  for (const [k,v] of rows(L)) t += `${k}: ${v}\n`;
-  t += `\nAll photos & details, and to contact the seller: ${linkFor(id)}\n(link in bio · highendcommunities.com)\n\n`;
-  t += `#highendcommunities #highend #egypt ${SOCIAL_TAGS[L.type]||""}\n\n${DISCLAIMER}`;
+  const skip = /^(brand|builder \/ brand|add-ons|options & extras|description|notes?|details)$/i;
+  const specs = rows(L).filter(([k,v])=>!skip.test(k) && String(v).length<=40 && !/\n/.test(String(v)) && !/\d{7,}/.test(String(v).replace(/[\s\-.]/g,"")))
+    .map(([k,v])=>`${k}: ${String(v).replace(/\s*\([^)]*\)/g,"")}`).slice(0,6);
+  const extras = socialAddons(addonParts(L.f.addons)).slice(0,6);
+  let t = `${titleOf(L)}\n${priceStr(L.f)}\n\n${specs.join("\n")}\n`;
+  if (extras.length) t += `Extras: ${extras.join(", ")}\n`;
+  t += `\nDetails & seller contact: ${linkFor(id).replace(/^https?:\/\//,"")} (link in bio)\n\n`;
+  t += `#highendcommunities #egypt ${SOCIAL_TAGS[L.type]||""}\n\nHigh End Communities lists items only. Check ownership papers before you pay.`;
   return t.replace(/\n{3,}/g,"\n\n").slice(0,2200);
 }
 async function socialPoster(L,id){
