@@ -1092,3 +1092,30 @@ try { mergeExtras(JSON.parse(localStorage.getItem("he_extras")||"[]")); } catch(
       if (window.syncBikePickers) syncBikePickers(); }
   }
 } catch(e){} })();
+
+/* ---------- Instagram / Facebook / WhatsApp: the social poster and caption (admin page and poster.html) ---------- */
+const SOCIAL_TAGS = {bike:"#motorcycle #bikersofegypt #motorcycleforsale", car:"#carsforsale #egyptcars #luxurycars", watch:"#watches #luxurywatch #watchforsale",
+  gear:"#motorcyclegear #ridinggear", acc:"#motorcycleparts #motorcycleaccessories", boat:"#yacht #marine #boatforsale", equine:"#horses #equestrian",
+  dune:"#buggy #atv #desert", art:"#art #modernart", estate:"#realestate #egypt", bag:"#luxury #boutique"};
+// Short and factual: title, price, key specs, a few clean extras, the link. No seller free text, phone numbers or sales talk.
+function socialCaption(L,id){
+  const skip = /^(brand|builder \/ brand|add-ons|options & extras|description|notes?|details)$/i;
+  const specs = rows(L).filter(([k,v])=>!skip.test(k) && String(v).length<=40 && !/\n/.test(String(v)) && !/\d{7,}/.test(String(v).replace(/[\s\-.]/g,"")))
+    .map(([k,v])=>`${k}: ${String(v).replace(/\s*\([^)]*\)/g,"")}`).slice(0,6);
+  const extras = socialAddons(addonParts(L.f.addons)).slice(0,6);
+  let t = `${titleOf(L)}\n${priceStr(L.f)}\n\n${specs.join("\n")}\n`;
+  if (extras.length) t += `Extras: ${extras.join(", ")}\n`;
+  t += `\nDetails & seller contact: ${linkFor(id).replace(/^https?:\/\//,"")} (link in bio)\n\n`;
+  t += `#highendcommunities #egypt ${SOCIAL_TAGS[L.type]||""}\n\nHigh End Communities lists items only. Check ownership papers before you pay.`;
+  return t.replace(/\n{3,}/g,"\n\n").slice(0,2200);
+}
+async function socialPoster(L,id){
+  await ensureFonts(); if (!L.photos || !L.photos.length) L.photos = await loadPhotos({id,L});
+  const X = 2, c = document.createElement("canvas"); c.width = 1080*X; c.height = 1350*X;   // 2160 × 2700 (4:5): Instagram's tallest feed size
+  SOCIAL_POST = true; FLYER_IMAGE = true;
+  try {
+    if (SHOW_TYPES.includes(L.type)){ const ctx=c.getContext("2d"); ctx.imageSmoothingQuality="high"; ctx.scale(X,X); SP_S=X; await drawShowPoster(ctx,L,id); }
+    else { const k = 1080*X/GW; await drawGroupPoster(canvasPainter(c.getContext("2d"),k), L, id, k); }
+  } finally { SOCIAL_POST = false; FLYER_IMAGE = false; SP_S = 1; }
+  return c.toDataURL("image/jpeg", 0.88);
+}
