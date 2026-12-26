@@ -1344,6 +1344,7 @@ $("#form").addEventListener("submit", async e=>{
   try{
     const pics=photos.slice(0, maxPhotos()).map(p=>p.url); f._np=pics.length;
     if (pics.length && !/^https?:/.test(pics[0]) && photos[0] && photos[0].file) pics[0] = await watermarkUrl(pics[0]);
+    if (editing && editing.L.f && editing.L.f.hd && pics[0]===(editing.L.photos||[])[0]) f.hd = editing.L.f.hd;   // same main photo: keep its HD copy
     const payload = {type, f, phone:f.phone, thumb: await makeThumb(pics[0]), photos:pics, reviewed:true, stock: f.stock?Number(f.stock):null};
     let id;
     if (editing){
@@ -1351,6 +1352,7 @@ $("#form").addEventListener("submit", async e=>{
       const {error} = await sb.from("listings").update(payload).eq("id",id); if (error) throw error;
     } else {
       id = uuid();
+      try { const hd = photos[0] && photos[0].file ? await hdPhoto(photos[0].file) : null; if (hd) payload.f = {...f, hd: await storePhoto(`${id}/hd.jpg`, hd)}; } catch(e){ console.warn("HD photo skipped", e); }
       const {error} = await sb.from("listings").insert({...payload, id, terms:true, status:"live"}); if (error) throw error;
     }
     const L = {type, f, photos:pics, thumb:payload.thumb, at:Date.now(), status: editing?editing.L.status:"live"};

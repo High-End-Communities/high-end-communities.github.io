@@ -94,11 +94,11 @@
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
 <script src="config.js"></script>
-<script src="js/core.js?v=e46af91e"></script>
-<script src="js/export.js?v=ce5501c4"></script>
+<script src="js/core.js?v=98d0896a"></script>
+<script src="js/export.js?v=8986769c"></script>
 <script src="js/data.js?v=6dc344b1"></script>
 <script src="js/business.js?v=e000e20a"></script>
-<script src="js/ui.js?v=eeaa2591"></script>
+<script src="js/ui.js?v=8b2883c5"></script>
 <script src="js/assistant.js?v=e5a73fee"></script>
 
 <script>
@@ -188,6 +188,11 @@ async function saveEdit(f){
     if (pics[0] !== EDIT.photos[0]){ try{ thumb = await storePhoto(`${id}/e-${tok}-${stamp}-t.jpg`, await makeThumb(pics[0])); }catch(e){ thumb = null; } }
     showMsg("Uploading photos…","info");
     for (let i=0;i<pics.length;i++) if (/^data:/.test(pics[i])) pics[i] = await storePhoto(`${id}/e-${tok}-${stamp}-${i}.jpg`, pics[i]);
+    // HD copy of the main photo: a new one when the main photo is a new file, none when it changed to another photo
+    if (pics[0] !== EDIT.photos[0]){
+      f.hd = null;
+      try { if (photos[0] && photos[0].file){ const hd = await hdPhoto(photos[0].file); if (hd) f.hd = await storePhoto(`${id}/e-${tok}-${stamp}-hd.jpg`, hd); } } catch(e){ console.warn("HD photo skipped", e); }
+    }
     // fields left empty are cleared; the posting language stays the first one
     for (const x of SCHEMAS[type]) if (!(x.k in f) && x.k!=="phone") f[x.k] = "";
     f.show_phone = !!f.show_phone; f._np = pics.length; f._lang = EDIT.f._lang || f._lang;
@@ -324,7 +329,8 @@ $("#form").addEventListener("submit", async e=>{
     if (f.stock) row.stock = Number(f.stock);
     showMsg("Uploading photos…","info");
     const st = await storeListingPhotos(row.id, row.photos, row.thumb);   // photos as files; falls back to inside the listing
-    if (st){ row.photos = st.photos; row.thumb = st.thumb; }
+    if (st){ row.photos = st.photos; row.thumb = st.thumb;
+      try { const hd = photos[0] && photos[0].file ? await hdPhoto(photos[0].file) : null; if (hd) row.f = {...row.f, hd: await storePhoto(`${row.id}/hd.jpg`, hd)}; } catch(e){ console.warn("HD photo skipped", e); } }
     showMsg("Sending…","info");
     const {error} = await sb.from("listings").insert(row);
     if (error) throw error;
