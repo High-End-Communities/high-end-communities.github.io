@@ -57,10 +57,11 @@ function buildCard(item, mode){
       const bI=document.createElement("button"); bI.type="button"; bI.textContent="Image"; bI.onclick=()=>exportImage(L,id);
       const bG=(ADMIN_PAGE||POST_PAGE) ? document.createElement("button") : null; if (bG){ bG.type="button"; bG.textContent="Share poster to group"; bG.onclick=()=>exportGroupPoster(L,id); }
       const bS=(bG && SHOW_TYPES.includes(L.type)) ? document.createElement("button") : null; if (bS){ bS.type="button"; bS.textContent="Showcase poster"; bS.onclick=()=>exportShowPoster(L,id); }
+      const bC=bG ? document.createElement("button") : null; if (bC){ bC.type="button"; bC.textContent="Collage poster"; bC.onclick=()=>exportCollagePoster(L,id); }
       const bP=document.createElement("button"); bP.type="button"; bP.textContent="PDF"; bP.onclick=()=>exportPdf(L,id);
       const bH=document.createElement("button"); bH.type="button"; bH.textContent="HD image"; bH.onclick=()=>exportHD(L,id,false);
       const bHP=document.createElement("button"); bHP.type="button"; bHP.textContent="HD PDF"; bHP.onclick=()=>exportHD(L,id,true);
-      c.append(sh,bI,bP,bH,bHP); if (bG) c.insertBefore(bG, bI); if (bS) c.insertBefore(bS, bI);
+      c.append(sh,bI,bP,bH,bHP); if (bG) c.insertBefore(bG, bI); if (bS) c.insertBefore(bS, bI); if (bC) c.insertBefore(bC, bI);
     }
   }
   if (mode==="public"){
@@ -1061,6 +1062,89 @@ async function exportShowPoster(L, id){
   await saveFile(file.name, blob, c.toDataURL("image/jpeg",0.9));
 }
 
+
+/* ---------- Collage poster: the seller's own photos, unfiltered (1 big + 2 small), key facts underneath ----------
+   Any category. Same 4:5 size as the other group posters, drawn at POSTER_X. */
+function spTile(ctx, im, x, y, w, h, r){
+  ctx.save(); spRound(ctx, x, y, w, h, r); ctx.clip();
+  if (im) spCover(ctx, im, x, y, w, h, 0.5); else { ctx.fillStyle = "#1c1d22"; ctx.fillRect(x, y, w, h); }
+  ctx.restore();
+}
+// The make's own colour for the collage accents (price tile, rules, icons, strips); other makes keep High End orange
+const MAKE_COLORS = {
+  "ducati":"#cc0000", "harleydavidson":"#f26f21", "harley":"#f26f21", "bmw":"#1c69d4", "bmwmotorrad":"#1c69d4", "ktm":"#ff6600",
+  "honda":"#cc0000", "yamaha":"#0a3d91", "kawasaki":"#69be28", "suzuki":"#0057b8", "indian":"#8b1e2b", "aprilia":"#c8102e",
+  "ferrari":"#d40000", "lamborghini":"#ddb321", "audi":"#bb0a30", "landrover":"#005a2b", "rolex":"#006039"
+};
+function makeColor(brand){ return MAKE_COLORS[mkKey(brand)] || SP_OR; }
+function inkOn(hex){ const n=parseInt(hex.slice(1),16), r=n>>16, g=(n>>8)&255, b=n&255; return (0.299*r+0.587*g+0.114*b) > 165 ? "#111111" : "#ffffff"; }
+async function drawCollagePoster(ctx, L, id){
+  const f = L.f||{}, F = s=>`${s}px Anton,Impact,sans-serif`, B = s=>`600 ${s}px Inter,Arial,sans-serif`;
+  const AC = makeColor(f.brand), ON = inkOn(AC);
+  const ph = await loadPhotoImgs(L.photos, 3);
+  ctx.fillStyle = SP_INK; ctx.fillRect(0,0,1080,1350);
+  // heading: make, then the model (or the listing title)
+  const brand = String(f.brand||"").trim(), title = String(f.model || titleOf(L)).trim();
+  if (brand) spLined(ctx, brand.toUpperCase(), 58, 30, "#d9d6cf", 8, AC);
+  ctx.save(); ctx.fillStyle = "#fff"; ctx.textAlign = "center"; const tf = spFit(ctx, F, 76, 40, title.toUpperCase(), 1000);
+  ctx.font = F(tf); ctx.fillText(title.toUpperCase(), 540, brand ? 136 : 110, 1000); ctx.restore();
+  // photos: one big on the left, two stacked on the right; fewer photos take the space
+  const PY = 160, PH = 830, G = 12;
+  if (ph.length >= 3){ spTile(ctx, ph[0], 20, PY, 686, PH, 18); const h2 = (PH-G)/2; spTile(ctx, ph[1], 718, PY, 342, h2, 18); spTile(ctx, ph[2], 718, PY+h2+G, 342, h2, 18); }
+  else if (ph.length === 2){ spTile(ctx, ph[0], 20, PY, 686, PH, 18); spTile(ctx, ph[1], 718, PY, 342, PH, 18); }
+  else spTile(ctx, ph[0], 20, PY, 1040, PH, 18);
+  // fact tiles: price first, then what this listing has (mileage, year, engine, condition)
+  const facts = [];
+  if (f.mileage !== undefined && f.mileage !== "") facts.push(["Mileage", fmt(f.mileage)+" "+(f.mileage_unit==="mi"?"mi":"km")]);
+  if (f.year) facts.push(["Year", String(f.year)]);
+  if (f.engine) facts.push(["Engine", fmt(f.engine)+" "+(f.engine_unit==="ci"?"ci":"cc")]);
+  if (facts.length < 3 && f.condition) facts.push(["Condition", String(f.condition)]);
+  if (facts.length < 3 && L.type==="car" && f.gearbox) facts.push(["Gearbox", String(f.gearbox)]);
+  const shown = facts.slice(0,3), TY = 1006, TH = 118;
+  const PW = shown.length ? 1040 - shown.length*(196+G) : 1040;
+  ctx.save(); ctx.fillStyle = AC; spRound(ctx, 20, TY, PW, TH, 16); ctx.fill();
+  ctx.fillStyle = ON==="#ffffff" ? "rgba(255,255,255,.75)" : "rgba(0,0,0,.6)"; ctx.font = B(20); ctx.fillText("PRICE", 44, TY+36);
+  const price = priceStr(f); ctx.fillStyle = ON; spFit(ctx, F, 64, 30, price, PW-48); ctx.fillText(price, 44, TY+98); ctx.restore();
+  shown.forEach(([k,v], i)=>{
+    const x = 20 + PW + G + i*(196+G);
+    ctx.save(); ctx.fillStyle = "#1c1d22"; ctx.strokeStyle = "#3a3c43"; ctx.lineWidth = 2; spRound(ctx, x, TY, 196, TH, 16); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#9f9b93"; ctx.font = B(19); ctx.fillText(k.toUpperCase(), x+18, TY+36);
+    ctx.fillStyle = "#fff"; spFit(ctx, F, 40, 22, v, 164); ctx.fillText(v, x+18, TY+90); ctx.restore();
+  });
+  // one line of add-ons, if the seller wrote any
+  const extras = spList(L); if (extras.head !== "SPECS" && extras.items.length){
+    let t = extras.items.join("  ·  "); ctx.save(); ctx.font = B(22); ctx.fillStyle = "#d9d6cf";
+    while (t.length > 3 && ctx.measureText(t).width > 1040) t = t.slice(0,-2); if (t !== extras.items.join("  ·  ")) t = t.trim()+"…";
+    ctx.fillText(t, 20, TY+TH+40); ctx.restore();
+  }
+  // footer, as on the showcase poster
+  const FY=1240, p=phoneOf(L), showP = p && (ADMIN_PAGE||POST_PAGE) && !(f.show_phone===false);
+  ctx.fillStyle="#1a1b1f"; ctx.fillRect(0,FY,1080,84); ctx.fillStyle=AC; ctx.fillRect(0,FY,1080,4); ctx.fillRect(0,1322,1080,28);
+  ctx.save(); ctx.fillStyle=ON; ctx.font=`700 20px Inter,Arial,sans-serif`; ctx.textAlign="center";
+  ctx.fillText(baseUrl().replace(/^https?:\/\//,"")+"   ·   scan the code for all photos & details",540,1343); ctx.restore();
+  spPin(ctx,62,FY+40,46,AC);
+  const where = String(f.city||f.location||"").trim() || marketName(marketOf(L));
+  ctx.save(); ctx.fillStyle="#bdbab4"; ctx.font=B(21); ctx.fillText("Location",98,FY+33); ctx.fillStyle="#fff"; spFit(ctx,F,42,26,where,370); ctx.fillText(where,98,FY+75); ctx.restore();
+  ctx.fillStyle="#fff"; ctx.fillRect(500,FY+2,80,80); drawQR(canvasPainter(ctx,1), hdLink(id), 500, FY+2, 80);
+  spHandset(ctx,640,FY+42,44,AC);
+  ctx.save(); ctx.fillStyle="#bdbab4"; ctx.font=B(21); ctx.fillText(showP?"Call / WhatsApp":"Contact the seller",676,FY+33);
+  const ct = showP ? p : "On the ad (scan)"; ctx.fillStyle="#fff"; spFit(ctx,F,42,24,ct,380); ctx.fillText(ct,676,FY+75); ctx.restore();
+}
+async function exportCollagePoster(L, id){
+  await ensureFonts(); try { await document.fonts.load('40px Anton'); } catch(e){}
+  if (!L.photos || !L.photos.length) L.photos = await loadPhotos({id,L});
+  const c = document.createElement("canvas"); c.width = 1080*POSTER_X; c.height = 1350*POSTER_X;
+  const ctx = c.getContext("2d"); ctx.imageSmoothingQuality = "high"; ctx.scale(POSTER_X, POSTER_X); SP_S = POSTER_X;
+  FLYER_IMAGE = true; try { await drawCollagePoster(ctx, L, id); } finally { FLYER_IMAGE = false; SP_S = 1; }
+  const blob = await new Promise(r=>c.toBlob(r,"image/jpeg",0.9));
+  const file = new File([blob], fileBase(L)+"-collage.jpg", {type:"image/jpeg"});
+  const data = { files:[file], text: shareText(L,id).trim() };
+  if (navigator.canShare && navigator.canShare({files:[file]})){
+    try { await navigator.share(data); return; }
+    catch(e){ if (e && e.name==="AbortError") return; if (e && e.name==="NotAllowedError"){ shareAgainSheet(data); return; } }
+  }
+  await saveFile(file.name, blob, c.toDataURL("image/jpeg",0.9));
+}
 
 /* ---------- Brands and models that sellers typed as "Other", added to the lists by an admin ----------
    Kept in the catalog_extras table (public read, admin write). Cached so the pickers have them at once. */
