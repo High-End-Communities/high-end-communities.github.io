@@ -837,7 +837,7 @@ function groupContact(L){ const p = phoneOf(L);
   return (p && !SOCIAL_POST && (ADMIN_PAGE || POST_PAGE) && !(L.f && L.f.show_phone === false)) ? "Call / WhatsApp   "+p : contactBarText(L); }
 async function drawGroupPoster(P, L, id, k){
   const logo = await loadSrc(logoFor(L.type));
-  const ph = await loadPhotoImgs(L.photos, 1), n = (L.photos||[]).filter(isPhoto).length;
+  const ph = await loadPhotoImgs(posterPhotos(L), 1), n = (L.photos||[]).filter(isPhoto).length;
   const M = 8, W = GW-2*M, HERO = 128;
   P.rect(0,0,GW,GH,PAPER);
   if (ph.length) P.img(await coverPhoto(ph[0], GW, HERO, k), 0, 0, GW, HERO); else P.rect(0,0,GW,HERO,"#e9e4d8");
@@ -980,7 +980,7 @@ function spList(L){   // add-ons the seller typed, one per line/comma; without a
 }
 async function drawShowPoster(ctx, L, id){
   const f = L.f||{}, F = s=>`${s}px Anton,Impact,sans-serif`, B = s=>`600 ${s}px Inter,Arial,sans-serif`;
-  const [photo] = await loadPhotoImgs(L.photos, 1); const mlogo = await logoForMake(f.brand);
+  const [photo] = await loadPhotoImgs(posterPhotos(L), 1); const mlogo = await logoForMake(f.brand);
   // background: the seller's first photo over its own blurred copy, faded top and bottom, warm glow
   ctx.fillStyle=SP_INK; ctx.fillRect(0,0,1080,1350);
   let ptop = 120;
@@ -1081,7 +1081,7 @@ function inkOn(hex){ const n=parseInt(hex.slice(1),16), r=n>>16, g=(n>>8)&255, b
 async function drawCollagePoster(ctx, L, id){
   const f = L.f||{}, F = s=>`${s}px Anton,Impact,sans-serif`, B = s=>`600 ${s}px Inter,Arial,sans-serif`;
   const AC = makeColor(f.brand), ON = inkOn(AC);
-  const ph = await loadPhotoImgs(L.photos, 3);
+  const ph = await loadPhotoImgs(posterPhotos(L), 3);
   ctx.fillStyle = SP_INK; ctx.fillRect(0,0,1080,1350);
   // heading: make, then the model (or the listing title)
   const brand = String(f.brand||"").trim(), title = String(f.model || titleOf(L)).trim();

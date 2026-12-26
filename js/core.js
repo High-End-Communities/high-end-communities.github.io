@@ -744,6 +744,26 @@ async function shrink(file){
   }
   return {url, bytes: Math.round(url.length*3/4), w:0, h:0, orig:file.size, file, score: photoScore(img)};
 }
+/* The main photo again in HD (up to 2048 px, under the 512 KB file limit), for posters and flyers only.
+   Kept as f.hd: a link in this site's photo storage. Older listings have none and use the normal photo. */
+const HD_EDGE = 2048, HD_MAX_BYTES = 500000;
+async function hdPhoto(file){
+  const img = await loadImage(file); let mark = null; try { mark = await loadSrc(watermarkSrc()); } catch(e){}
+  let edge = HD_EDGE, q = 0.88, url = "";
+  for (let i=0;i<10;i++){
+    const s = Math.min(1, edge/Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.round(img.naturalWidth*s), h = Math.round(img.naturalHeight*s);
+    const c = document.createElement("canvas"); c.width=w; c.height=h;
+    const ctx = c.getContext("2d"); ctx.imageSmoothingQuality="high"; ctx.drawImage(img,0,0,w,h);
+    if (mark) drawWatermark(ctx, w, h, mark);
+    url = c.toDataURL("image/jpeg", q);
+    if (Math.round((url.length-23)*3/4) <= HD_MAX_BYTES) return url;
+    if (q > 0.72) q -= 0.06; else { edge = Math.round(edge*0.85); q = 0.84; }
+  }
+  return null;
+}
+function hdOf(L){ const u = L && L.f && L.f.hd; return (typeof u==="string" && u.startsWith(SUPABASE_URL+"/storage/v1/object/public/listing-photos/")) ? u : null; }
+function posterPhotos(L){ const hd = hdOf(L), list = (L && L.photos) || []; return hd ? [hd, ...list.slice(1)] : list; }
 const FLYER_MAX_PHOTOS = 10;   // the owner can add up to 10: the first ones go online, all go in the HD flyer
 let mainPicked = false;        // true once the owner chose the main photo themselves
 // How good is this photo as the main one? Sharp, well lit, landscape, high resolution.

@@ -110,7 +110,7 @@ function drawQR(P, text, x, y, size){
 const FW = 150, FH = 228; // flyer size in mm (portrait, phone friendly)
 async function drawFlyer(P, L, id){
   const SP = flyerSponsor({market:marketOf(L), group:GROUP[L.type]||""}); const logo = await loadSrc(logoFor(L.type)), masar = SP ? await loadSrc(SP.image) : null;
-  const ph = await loadPhotoImgs(L.photos, MAX_PHOTOS);
+  const ph = await loadPhotoImgs(posterPhotos(L), MAX_PHOTOS);
   const M = 8, W = FW-2*M;
   P.rect(0,0,FW,FH,PAPER);
   checker(P,0,0,FW,2);
