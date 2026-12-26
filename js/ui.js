@@ -973,9 +973,16 @@ function socialAddons(list){
     .filter(s=>s.length>1 && s.length<=40 && !/\d{7,}/.test(s.replace(/[\s\-.]/g,"")) && !SOCIAL_FLUFF.test(s) && !SOCIAL_DUP.test(s));
 }
 function addonParts(t){ return String(t||"").split(/\n|,(?!\d)|،|•|;|\s[-–]\s/).map(s=>s.replace(/^[\s\-*–]+/,"").trim()).filter(s=>s.length>1); }
+// a seller's own list title ("Key Features & Upgrades:", "Extras") is not an add-on
+function isAddonHeading(t){ t = String(t||"").trim();
+  if (/:$/.test(t) && t.split(/\s+/).length <= 6) return true;
+  return /^(the\s+)?(key\s+|main\s+|other\s+)?(features?|upgrades?|add[\s-]?ons?|extras?|accessories|modifications?|mods|specs?|specifications?|options?)(\s*(&|and|\/|,)\s*(features?|upgrades?|add[\s-]?ons?|extras?|accessories|modifications?|mods|options?))*\s*:?$/i.test(t); }
 function spList(L){   // add-ons the seller typed, one per line/comma; without any, the main specs
-  let a = String(L.f.addons||"").split(/\n|,|،|•|;|\s[-–]\s/).map(s=>s.replace(/^[\s\-*–]+/,"").trim()).filter(s=>s.length>1);
-  if (SOCIAL_POST) a = socialAddons(addonParts(L.f.addons));
+  let raw = addonParts(L.f.addons).map(t=>t.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,"").trim()).filter(t=>t.length>1);
+  const stop = raw.findIndex(t=>/:$/.test(t) && /^(condition|notes?|price|contact|location|maintenance|service|history|papers|documents)\b/i.test(t));
+  if (stop >= 0) raw = raw.slice(0, stop);   // a later "Condition:" section is not add-ons
+  raw = raw.filter(t=>!isAddonHeading(t));
+  let a = SOCIAL_POST ? socialAddons(raw) : raw;
   if (a.length) return {head:"ADD-ONS & FEATURES", items:a};
   return {head:"SPECS", items: rows(L).filter(([k])=>!/^(brand|model year|mileage|condition|engine size|original paint|transmission)$/i.test(k)).map(([k,v])=>k+": "+v)};
 }
@@ -1125,11 +1132,18 @@ async function drawCollagePoster(ctx, L, id){
     ctx.fillStyle = "#9f9b93"; ctx.font = B(19); ctx.fillText(k.toUpperCase(), x+18, TY+36);
     ctx.fillStyle = "#fff"; spFit(ctx, F, 40, 22, v, 164); ctx.fillText(v, x+18, TY+90); ctx.restore();
   });
-  // one line of add-ons, if the seller wrote any
+  // add-ons the seller wrote, on up to two lines, whole items only; what doesn't fit is counted
   const extras = spList(L); if (extras.head !== "SPECS" && extras.items.length){
-    let t = extras.items.join("  ·  "); ctx.save(); ctx.font = B(22); ctx.fillStyle = "#d9d6cf";
-    while (t.length > 3 && ctx.measureText(t).width > 1040) t = t.slice(0,-2); if (t !== extras.items.join("  ·  ")) t = t.trim()+"…";
-    ctx.fillText(t, 20, TY+TH+40); ctx.restore();
+    ctx.save(); ctx.font = B(22); ctx.fillStyle = "#d9d6cf"; const SEP = "  ·  ", MAXW = 1040, lines = [[]]; let i = 0;
+    for (; i < extras.items.length; i++){ const it = extras.items[i], cur = lines[lines.length-1], test = [...cur, it].join(SEP);
+      if (ctx.measureText(test).width <= MAXW || !cur.length){ cur.push(it); continue; }
+      if (lines.length === 2) break; lines.push([it]); }
+    const count = ()=>lines.reduce((n,l)=>n+l.length,0);
+    if (count() < extras.items.length){ const l = lines[lines.length-1], tail = ()=>`${SEP}+${extras.items.length-count()} more`;
+      while (l.length > 1 && ctx.measureText(l.join(SEP)+tail()).width > MAXW) l.pop();
+      lines[lines.length-1] = [l.join(SEP)+tail()]; }
+    lines.forEach((l,k)=>{ let t = l.join(SEP); while (t.length > 3 && ctx.measureText(t).width > MAXW) t = t.slice(0,-2).trim()+"…"; ctx.fillText(t, 20, TY+TH+40+k*36); });
+    ctx.restore();
   }
   // footer, as on the showcase poster
   const FY=1240, p=phoneOf(L), showP = p && (ADMIN_PAGE||POST_PAGE) && !(f.show_phone===false);
