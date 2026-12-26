@@ -98,7 +98,7 @@
 <script src="js/export.js?v=ce5501c4"></script>
 <script src="js/data.js?v=6dc344b1"></script>
 <script src="js/business.js?v=e000e20a"></script>
-<script src="js/ui.js?v=54c41408"></script>
+<script src="js/ui.js?v=3d5b5f9c"></script>
 <script src="js/assistant.js?v=e5a73fee"></script>
 
 <script>
@@ -249,7 +249,8 @@ function showDone(row, code, live, files, unpaid){
     ta.href = adminHref(adminListingMsg({...L, f:{...row.f, phone:row.phone}}, row.id, "live"));
     const bs = SHOW_TYPES.includes(L.type) ? document.createElement("button") : null;
     if (bs){ bs.type="button"; bs.className="btn ghost small"; bs.textContent="Showcase poster"; bs.onclick=()=>exportShowPoster({...L, f:{...L.f, phone:row.phone||L.f.phone}},row.id); }
-    r2.append(...[bg,bs,bi,bp,ta].filter(Boolean)); d.append(sh, r2);
+    const bc = document.createElement("button"); bc.type="button"; bc.className="btn ghost small"; bc.textContent="Collage poster"; bc.onclick=()=>exportCollagePoster({...L, f:{...L.f, phone:row.phone||L.f.phone}},row.id);
+    r2.append(...[bg,bs,bc,bi,bp,ta].filter(Boolean)); d.append(sh, r2);
   } else if (unpaid){
     const pb = document.createElement("button"); pb.type="button"; pb.className="btn primary"; pb.style.marginTop="10px";
     pb.textContent = "Pay the fee"; pb.onclick=()=>openListingFee({...L, phone:row.phone, id:row.id, type:row.type});
