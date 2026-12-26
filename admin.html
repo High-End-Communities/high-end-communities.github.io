@@ -102,6 +102,13 @@
       <div class="unitrow" style="margin-top:8px"><input id="maintMsg" maxlength="200" placeholder="Message (optional), e.g. Back at 10 pm"><button type="button" class="btn ghost small" id="maintSave">Save</button></div>
       <div class="hint" id="maintHint">You can still use admin while it's on. The page also shows by itself if the database is down or overloaded.</div>
     </div>
+    <div class="card" id="metaTokCard">
+      <div style="font-weight:600">🔑 Meta token (Facebook &amp; Instagram posting)</div>
+      <div class="hint" id="metaTokStatus">Checking…</div>
+      <div class="unitrow" style="margin-top:8px"><input id="metaTok" type="password" autocomplete="off" spellcheck="false" placeholder="Paste a token from Meta's Graph API Explorer or Access Token tool"><button type="button" class="btn primary small" id="metaTokSave">Save token</button></div>
+      <div class="hint">The site turns it into a Page token that doesn't expire and keeps it on the server, never in the page. You only need a new one if you change your Facebook password or remove the app.</div>
+      <div class="msg" id="metaTokMsg"></div>
+    </div>
     <div class="card" id="boutCard">
       <label class="showsold" style="color:var(--text);font-weight:600"><input type="checkbox" id="boutOn"> ✨ Show The Boutique (ladies section)</label>
       <div class="hint">Off: the Boutique tab, its page and the "Boutique" choice on the post form are hidden. Preview it any time: <a href="bags.html?preview=1" target="_blank" rel="noopener">bags.html?preview=1</a></div>
@@ -624,6 +631,6 @@
 <script src="js/business.js?v=e000e20a"></script>
 <script src="js/ui.js?v=54c41408"></script>
 
-<script src="admin.js?v=71376d46"></script>
+<script src="admin.js?v=d0d05745"></script>
 </body>
 </html>

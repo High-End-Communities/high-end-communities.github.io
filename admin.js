@@ -1870,3 +1870,36 @@ async function socialReview(item, approve){
     } catch(e){ msg.textContent="Not posted: "+(e&&e.message||e); go.disabled=false; now.disabled=false; no.disabled=false; }
   };
 }
+
+/* ---------- Meta token box (Settings): saved on the server as a Page token that doesn't expire ---------- */
+async function metaTokCall(body){
+  const {data:{session}} = await sb.auth.getSession();
+  const r = await fetch(SOCIAL_URL, {method:"POST", headers:{"content-type":"application/json", apikey:SUPABASE_ANON_KEY, authorization:"Bearer "+(session?session.access_token:SUPABASE_ANON_KEY)}, body: JSON.stringify(body)});
+  const j = await r.json().catch(()=>({})); if (!r.ok && !j.error) j.error="error "+r.status; return j;
+}
+function metaTokText(j){
+  if (!j.ok) return "⚠ Not working: "+(j.error||"unknown")+". Paste a new token below.";
+  const exp = j.expires==="never" ? "doesn't expire" : "expires "+new Date(j.expires).toLocaleString();
+  return "✓ Working for the Page \u201c"+j.page+"\u201d · "+exp+(j.expires==="never"?"":" — paste a long token (from Meta's Access Token tool, “Extend”) so it stops expiring");
+}
+async function metaTokStatus(){
+  const st=$("#metaTokStatus"); if (!st) return;
+  st.textContent="Checking…";
+  try { st.textContent = metaTokText(await metaTokCall({action:"token_status"})); } catch(e){ st.textContent="Couldn't check: "+(e&&e.message||e); }
+}
+(function(){
+  const btn=$("#metaTokSave"); if (!btn) return;
+  btn.onclick = async ()=>{
+    const inp=$("#metaTok"), msg=$("#metaTokMsg"), v=inp.value.trim();
+    if (!v){ msg.textContent="Paste the token first."; return; }
+    btn.disabled=true; msg.textContent="Checking with Meta…";
+    try {
+      const j = await metaTokCall({action:"set_token", token:v});
+      if (!j.ok) throw new Error(j.error||"not saved");
+      inp.value=""; msg.textContent="Saved ✓"; $("#metaTokStatus").textContent=metaTokText(j);
+    } catch(e){ msg.textContent="Not saved: "+(e&&e.message||e); }
+    btn.disabled=false;
+  };
+  const tab=document.querySelector('[data-tab="settings"]'); let done=false;
+  if (tab) tab.addEventListener("click", ()=>{ if (!done){ done=true; metaTokStatus(); } });
+})();
