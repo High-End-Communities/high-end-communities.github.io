@@ -859,8 +859,9 @@ async function drawGroupPoster(P, L, id, k){
   if (drawQR(P, hdLink(id), GW-M-QR, HERO+6, QR)) P.text("All photos & details", GW-M-QR/2, HERO+6+QR+3.5, {size:5.5,color:"#77736b",align:"center"});
   // contact, anchored to the bottom
   const by = GH-21;
-  P.rect(M, by, W, 11, "#2b2b2b", 2);
-  P.text(groupContact(L), GW/2, by+7.3, {size:12,bold:1,color:"#ffffff",align:"center"});
+  const bar = (L.f.brand && makeColor(L.f.brand) !== SP_OR) ? makeColor(L.f.brand) : "#2b2b2b";   // the make's colour when it has one
+  P.rect(M, by, W, 11, bar, 2);
+  P.text(groupContact(L), GW/2, by+7.3, {size:12,bold:1,color:inkOn(bar),align:"center"});
   P.text(baseUrl().replace(/^https?:\/\//,""), GW/2, by+15.5, {size:7,bold:1,color:"#2b2b2b",align:"center"});
   checker(P, 0, GH-2, GW, 1);
 }
@@ -980,6 +981,8 @@ function spList(L){   // add-ons the seller typed, one per line/comma; without a
 }
 async function drawShowPoster(ctx, L, id){
   const f = L.f||{}, F = s=>`${s}px Anton,Impact,sans-serif`, B = s=>`600 ${s}px Inter,Arial,sans-serif`;
+  // the make's colour leads (price strip, rules, icons, footer); a lighter shade of it for the tag strip
+  const SP_OR = makeColor(f.brand), SP_OR2 = mixHex(SP_OR, "#ffffff", 0.45), ON = inkOn(SP_OR), GLOW = hexRgb(SP_OR);
   const [photo] = await loadPhotoImgs(posterPhotos(L), 1); const mlogo = await logoForMake(f.brand);
   // background: the seller's first photo over its own blurred copy, faded top and bottom, warm glow
   ctx.fillStyle=SP_INK; ctx.fillRect(0,0,1080,1350);
@@ -991,7 +994,7 @@ async function drawShowPoster(ctx, L, id){
   }
   let g=ctx.createLinearGradient(0,ptop,0,ptop+170); g.addColorStop(0,"rgba(14,15,18,.95)"); g.addColorStop(1,"rgba(14,15,18,0)"); ctx.fillStyle=g; ctx.fillRect(0,ptop,1080,170);
   g=ctx.createLinearGradient(0,760,0,905); g.addColorStop(0,"rgba(14,15,18,0)"); g.addColorStop(1,"rgba(14,15,18,1)"); ctx.fillStyle=g; ctx.fillRect(0,760,1080,145);
-  g=ctx.createRadialGradient(540,-80,40,540,-80,700); g.addColorStop(0,"rgba(244,122,31,.55)"); g.addColorStop(1,"rgba(244,122,31,0)"); ctx.fillStyle=g; ctx.fillRect(0,0,1080,700);
+  g=ctx.createRadialGradient(540,-80,40,540,-80,700); g.addColorStop(0,`rgba(${GLOW},.55)`); g.addColorStop(1,`rgba(${GLOW},0)`); ctx.fillStyle=g; ctx.fillRect(0,0,1080,700);
   // the make: its logo when the admin added one, otherwise its name
   if (mlogo){
     const r=Math.min(380/mlogo.naturalWidth, 104/mlogo.naturalHeight), w=mlogo.naturalWidth*r, h=mlogo.naturalHeight*r;
@@ -1014,10 +1017,10 @@ async function drawShowPoster(ctx, L, id){
   }
   spBrush(ctx,500,888,548,104,SP_OR);
   const price = priceStr(f);
-  ctx.save(); ctx.translate(774,972); ctx.transform(1,0,-0.18,1,0,0); ctx.textAlign="center"; ctx.fillStyle="#fff"; ctx.shadowColor="rgba(0,0,0,.45)"; ctx.shadowBlur=8*SP_S; ctx.shadowOffsetY=4*SP_S;
+  ctx.save(); ctx.translate(774,972); ctx.transform(1,0,-0.18,1,0,0); ctx.textAlign="center"; ctx.fillStyle=ON; ctx.shadowColor="rgba(0,0,0,.45)"; ctx.shadowBlur=8*SP_S; ctx.shadowOffsetY=4*SP_S;
   spFit(ctx,F,86,40,price,500); ctx.fillText(price,0,0); ctx.restore();
   const tag = [f.condition, f.paint==="Yes" ? "Original paint" : ""].filter(Boolean).join(" · ").toUpperCase();
-  if (tag){ spBrush(ctx,560,1000,420,44,SP_OR2); ctx.save(); ctx.translate(770,1035); ctx.transform(1,0,-0.18,1,0,0); ctx.textAlign="center"; ctx.fillStyle="#111"; if ("letterSpacing" in ctx) ctx.letterSpacing="3px"; spFit(ctx,F,36,22,tag,380); ctx.fillText(tag,0,0); ctx.restore(); }
+  if (tag){ spBrush(ctx,560,1000,420,44,SP_OR2); ctx.save(); ctx.translate(770,1035); ctx.transform(1,0,-0.18,1,0,0); ctx.textAlign="center"; ctx.fillStyle=inkOn(SP_OR2); if ("letterSpacing" in ctx) ctx.letterSpacing="3px"; spFit(ctx,F,36,22,tag,380); ctx.fillText(tag,0,0); ctx.restore(); }
   // add-ons (or specs) panel
   const PX=36, PY=1084, PW=1008, PH=142, list=spList(L);
   if (list.items.length){
@@ -1074,9 +1077,20 @@ function spTile(ctx, im, x, y, w, h, r){
 const MAKE_COLORS = {
   "ducati":"#cc0000", "harleydavidson":"#f26f21", "harley":"#f26f21", "bmw":"#1c69d4", "bmwmotorrad":"#1c69d4", "ktm":"#ff6600",
   "honda":"#cc0000", "yamaha":"#0a3d91", "kawasaki":"#69be28", "suzuki":"#0057b8", "indian":"#8b1e2b", "aprilia":"#c8102e",
-  "ferrari":"#d40000", "lamborghini":"#ddb321", "audi":"#bb0a30", "landrover":"#005a2b", "rolex":"#006039"
+  "ferrari":"#d40000", "lamborghini":"#ddb321", "audi":"#bb0a30", "landrover":"#005a2b", "rolex":"#006039",
+  "triumph":"#2f6f9f", "mvagusta":"#b0122b", "royalenfield":"#b5121b", "canam":"#f5c400", "polaris":"#0072ce", "vespa":"#6fa8a6",
+  "mercedesbenz":"#6b7780", "mercedes":"#6b7780", "porsche":"#d5001c", "toyota":"#eb0a1e", "mclaren":"#ff8000", "maserati":"#1f3f7a",
+  "jeep":"#4b5320", "tesla":"#cc0000", "mini":"#2b2b2b", "volkswagen":"#1e4fa0", "nissan":"#c3002f", "bentley":"#2b5a3e",
+  "omega":"#c8102e", "tissot":"#e2001a", "tagheuer":"#009a44", "breitling":"#f2b200", "cartier":"#b5121b", "seiko":"#1a3d8f",
+  "longines":"#2a4f86", "hublot":"#8c8c8c", "gucci":"#1b5e20", "citizen":"#0057a0", "patekphilippe":"#1b3a6b", "audemarspiguet":"#1b1b1b",
+  "alpinestars":"#e30613", "dainese":"#e2001a", "agv":"#e30613", "shoei":"#e2001a", "arai":"#c8102e", "michelin":"#27509b", "pirelli":"#ffd100"
 };
-function makeColor(brand){ return MAKE_COLORS[mkKey(brand)] || SP_OR; }
+const MAKE_KEYS = Object.keys(MAKE_COLORS).sort((a,b)=>b.length-a.length);
+function makeColor(brand){ const k = mkKey(brand); if (!k) return SP_OR; if (MAKE_COLORS[k]) return MAKE_COLORS[k];
+  const hit = MAKE_KEYS.find(m => m.length > 2 && k.startsWith(m)); return hit ? MAKE_COLORS[hit] : SP_OR; }
+function hexRgb(hex){ const n=parseInt(hex.slice(1),16); return `${n>>16},${(n>>8)&255},${n&255}`; }
+function mixHex(a, b, t){ const A=parseInt(a.slice(1),16), B=parseInt(b.slice(1),16), m=s=>Math.round(((A>>s)&255)*(1-t)+((B>>s)&255)*t);
+  return "#"+((1<<24)|(m(16)<<16)|(m(8)<<8)|m(0)).toString(16).slice(1); }
 function inkOn(hex){ const n=parseInt(hex.slice(1),16), r=n>>16, g=(n>>8)&255, b=n&255; return (0.299*r+0.587*g+0.114*b) > 165 ? "#111111" : "#ffffff"; }
 async function drawCollagePoster(ctx, L, id){
   const f = L.f||{}, F = s=>`${s}px Anton,Impact,sans-serif`, B = s=>`600 ${s}px Inter,Arial,sans-serif`;
