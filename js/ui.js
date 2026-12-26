@@ -1193,12 +1193,14 @@ function socialCaption(L,id){
   t += `#highendcommunities #egypt ${SOCIAL_TAGS[L.type]||""}\n\nHigh End Communities lists items only. Check ownership papers before you pay.`;
   return t.replace(/\n{3,}/g,"\n\n").slice(0,2200);
 }
-async function socialPoster(L,id,X=2,q=0.88){
+// style: "collage" (any category), "showcase" (motorcycles & cars), "classic"; left out, motorcycles and cars get showcase, the rest classic
+async function socialPoster(L,id,X=2,q=0.88,style){
   await ensureFonts(); if (!L.photos || !L.photos.length) L.photos = await loadPhotos({id,L});
   const c = document.createElement("canvas"); c.width = 1080*X; c.height = 1350*X;   // 2160 × 2700 (4:5): Instagram's tallest feed size
   SOCIAL_POST = true; FLYER_IMAGE = true;
   try {
-    if (SHOW_TYPES.includes(L.type)){ const ctx=c.getContext("2d"); ctx.imageSmoothingQuality="high"; ctx.scale(X,X); SP_S=X; await drawShowPoster(ctx,L,id); }
+    if (style==="collage"){ const ctx=c.getContext("2d"); ctx.imageSmoothingQuality="high"; ctx.scale(X,X); SP_S=X; await drawCollagePoster(ctx,L,id); }
+    else if (style!=="classic" && SHOW_TYPES.includes(L.type)){ const ctx=c.getContext("2d"); ctx.imageSmoothingQuality="high"; ctx.scale(X,X); SP_S=X; await drawShowPoster(ctx,L,id); }
     else { const k = 1080*X/GW; await drawGroupPoster(canvasPainter(c.getContext("2d"),k), L, id, k); }
   } finally { SOCIAL_POST = false; FLYER_IMAGE = false; SP_S = 1; }
   return c.toDataURL("image/jpeg", q);
