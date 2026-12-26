@@ -973,6 +973,11 @@ function socialAddons(list){
     .filter(s=>s.length>1 && s.length<=40 && !/\d{7,}/.test(s.replace(/[\s\-.]/g,"")) && !SOCIAL_FLUFF.test(s) && !SOCIAL_DUP.test(s));
 }
 function addonParts(t){ return String(t||"").split(/\n|,(?!\d)|،|•|;|\s[-–]\s/).map(s=>s.replace(/^[\s\-*–]+/,"").trim()).filter(s=>s.length>1); }
+// poster title: the model without the make in front ("Kawasaki Concours 14" under "KAWASAKI" reads "CONCOURS 14")
+function modelTitle(L){ const f = L.f||{}, b = String(f.brand||"").trim(); let m = String(f.model || titleOf(L)).trim();
+  if (b && f.model){ const k = s => s.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g,""), kb = k(b);
+    for (let i = 1; i <= m.length; i++){ if (k(m.slice(0,i)) === kb){ const rest = m.slice(i).replace(/^[\s\-–:,.]+/,""); if (rest) m = rest; break; } if (k(m.slice(0,i)).length > kb.length) break; } }
+  return m; }
 // a seller's own list title ("Key Features & Upgrades:", "Extras") is not an add-on
 function isAddonHeading(t){ t = String(t||"").trim();
   if (/:$/.test(t) && t.split(/\s+/).length <= 6) return true;
@@ -1008,7 +1013,7 @@ async function drawShowPoster(ctx, L, id){
     ctx.save(); ctx.shadowColor="rgba(0,0,0,.7)"; ctx.shadowBlur=18*SP_S; ctx.drawImage(mlogo,540-w/2,20+(104-h)/2,w,h); ctx.restore();
   } else if (f.brand) spLined(ctx, String(f.brand).toUpperCase(), 88, 44, "#ffffff", 10, SP_OR);
   // model in chrome; a long model spills its last words onto a ruled line
-  const model = String(f.model||titleOf(L)).trim().toUpperCase(); let title = model, trim = "";
+  const model = modelTitle(L).toUpperCase(); let title = model, trim = "";
   ctx.font = F(150); if (ctx.measureText(title).width > 960){ const w = model.split(/\s+/); if (w.length>2){ title = w.slice(0,2).join(" "); trim = w.slice(2).join(" "); } }
   const tf = spFit(ctx, F, 150, 64, title, 940); spChrome(ctx, title, 548, 250, tf);
   if (trim) spLined(ctx, trim, 322, 46, "#f2f2f2", 14);
@@ -1105,7 +1110,7 @@ async function drawCollagePoster(ctx, L, id){
   const ph = await loadPhotoImgs(posterPhotos(L), 3);
   ctx.fillStyle = SP_INK; ctx.fillRect(0,0,1080,1350);
   // heading: make, then the model (or the listing title)
-  const brand = String(f.brand||"").trim(), title = String(f.model || titleOf(L)).trim();
+  const brand = String(f.brand||"").trim(), title = modelTitle(L);
   if (brand) spLined(ctx, brand.toUpperCase(), 58, 30, "#d9d6cf", 8, AC);
   ctx.save(); ctx.fillStyle = "#fff"; ctx.textAlign = "center"; const tf = spFit(ctx, F, 76, 40, title.toUpperCase(), 1000);
   ctx.font = F(tf); ctx.fillText(title.toUpperCase(), 540, brand ? 136 : 110, 1000); ctx.restore();
