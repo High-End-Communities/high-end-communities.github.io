@@ -30,7 +30,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500;6..96,600&family=Jost:wght@300;400;500;600&family=Roboto+Slab:wght@600;700;800&family=Inter:wght@400;500;600&family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500;6..96,600&family=Jost:wght@300;400;500;600&family=Roboto+Slab:wght@600;700;800&family=Anton&family=Inter:wght@400;500;600&family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="common.css?v=982db4a7">
 </head>
 <body>
@@ -43,9 +43,9 @@
 <script src="js/export.js?v=ce5501c4"></script>
 <script src="js/data.js?v=6dc344b1"></script>
 <script src="js/business.js?v=e000e20a"></script>
-<script src="js/ui.js?v=3d5b5f9c"></script>
+<script src="js/ui.js?v=eeaa2591"></script>
 <script>
-// poster.html?id=<listing id> : draws the Instagram/Facebook poster (no phone numbers) and caption,
+// poster.html?id=<listing id>[&style=collage|showcase|classic] : draws the Instagram/Facebook poster (no phone numbers) and caption,
 // then writes {id, caption, image, photo} into #out and sets the title to POSTER-READY (or POSTER-ERROR).
 (async () => {
   const out = document.getElementById("out");
@@ -59,8 +59,11 @@
     L.photos = await loadPhotos(item);
     const [im] = await loadPhotoImgs(L.photos, 1);
     const photo = im ? {w: im.naturalWidth, h: im.naturalHeight} : null;
-    const image = await socialPoster(L, ID, 1.5, 0.85);   // 1620 x 2025, light enough for the Surface to pass on
-    done({id: ID, caption: socialCaption(L, ID), image, photo}, true);
+    const want = (new URLSearchParams(location.search).get("style") || "").toLowerCase();
+    const style = ["collage","showcase","classic"].includes(want) ? want : "";
+    try { await document.fonts.load('40px Anton'); } catch(e){}
+    const image = await socialPoster(L, ID, 1.5, 0.85, style);   // 1620 x 2025, light enough for the Surface to pass on
+    done({id: ID, caption: socialCaption(L, ID), image, photo, style: style || (SHOW_TYPES.includes(L.type) ? "showcase" : "classic")}, true);
   } catch (e) { done({error: String(e && e.message || e)}); }
 })();
 </script>
