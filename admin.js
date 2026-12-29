@@ -1905,3 +1905,32 @@ async function metaTokStatus(){
   const tab=document.querySelector('[data-tab="settings"]'); let done=false;
   if (tab) tab.addEventListener("click", ()=>{ if (!done){ done=true; metaTokStatus(); } });
 })();
+
+/* ---------- Watches Instagram token box (Settings): @highendwearables, Instagram-login token ---------- */
+function wearTokText(j){
+  if (!j.ok) return "⚠ Not working: "+(j.error||"unknown")+". Paste a new token below.";
+  const exp = j.expires ? "expires "+new Date(j.expires).toLocaleDateString() : "expiry unknown";
+  return "✓ Working for @"+j.username+" · "+exp+(j.source==="secret"?" (from the server secret)":"");
+}
+async function wearTokStatus(){
+  const st=$("#wearTokStatus"); if (!st) return;
+  st.textContent="Checking…";
+  try { st.textContent = wearTokText(await metaTokCall({action:"wear_token_status"})); } catch(e){ st.textContent="Couldn't check: "+(e&&e.message||e); }
+}
+(function(){
+  const btn=$("#wearTokSave"); if (!btn) return;
+  btn.onclick = async ()=>{
+    const inp=$("#wearTok"), msg=$("#wearTokMsg"), v=inp.value.trim();
+    if (!v){ msg.textContent="Paste the token first."; return; }
+    if (!/^IG/.test(v)){ msg.textContent="That isn't an Instagram token: it should start with IGAA."; return; }
+    btn.disabled=true; msg.textContent="Checking with Instagram…";
+    try {
+      const j = await metaTokCall({action:"set_wear_token", token:v});
+      if (!j.ok) throw new Error(j.error||"not saved");
+      inp.value=""; msg.textContent="Saved ✓"; $("#wearTokStatus").textContent=wearTokText(j);
+    } catch(e){ msg.textContent="Not saved: "+(e&&e.message||e); }
+    btn.disabled=false;
+  };
+  const tab=document.querySelector('[data-tab="settings"]'); let done=false;
+  if (tab) tab.addEventListener("click", ()=>{ if (!done){ done=true; wearTokStatus(); } });
+})();
