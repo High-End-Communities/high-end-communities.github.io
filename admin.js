@@ -1922,7 +1922,7 @@ async function wearTokStatus(){
   btn.onclick = async ()=>{
     const inp=$("#wearTok"), msg=$("#wearTokMsg"), v=inp.value.trim();
     if (!v){ msg.textContent="Paste the token first."; return; }
-    if (!/^IG/.test(v)){ msg.textContent="That isn't an Instagram token: it should start with IGAA."; return; }
+    if (!/^(IG|EAA)/.test(v)){ msg.textContent="That doesn't look like a token from Meta's app page (it starts with EAA or IGAA)."; return; }
     btn.disabled=true; msg.textContent="Checking with Instagram…";
     try {
       const j = await metaTokCall({action:"set_wear_token", token:v});
